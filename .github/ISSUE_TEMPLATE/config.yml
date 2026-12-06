@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/electiveDev/chaturbate-android/security/advisories/new
+    about: Report security issues privately, never in a public issue.
+  - name: Documentation
+    url: https://github.com/electiveDev/chaturbate-android/tree/main/docs
+    about: Architecture, build, testing, legal notes and known limitations.

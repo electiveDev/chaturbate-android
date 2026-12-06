@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in the app does not work as documented
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not report age verification, geo-blocking or paywall behaviour as a bug.** The app does not bypass any of them.
+        **Do not include account credentials, cookies, screenshots of explicit content or personal data.**
+        Security issues belong in a private advisory, not here.
+
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: From Settings → About, or the APK filename.
+      placeholder: 0.1.0-alpha
+    validations:
+      required: true
+
+  - type: input
+    id: webview
+    attributes:
+      label: WebView engine version
+      description: Shown in Settings → About.
+      placeholder: 145.0.0.0
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Pixel 10a, Android 17
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app
+        2. …
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Optional. Filter for the app package and redact anything personal.
+      render: text
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: This is not about age verification, geo-restriction or a paywall.
+          required: true
+        - label: I removed credentials, cookies and personal data from this report.
+          required: true
+        - label: I checked docs/LIMITATIONS.md.
+          required: true

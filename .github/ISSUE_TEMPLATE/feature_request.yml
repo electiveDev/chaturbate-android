@@ -1,0 +1,54 @@
+name: Feature request
+description: Propose a change that fits the project scope
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The project is a deliberately small, single-site browser shell. See CONTRIBUTING.md for what is in and out of scope.
+        Scripts, automation, ad-blocking and bypassing site restrictions are not accepted.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or impossible today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - WebView compatibility
+        - UI / accessibility
+        - Privacy / security
+        - Updates / releases
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This does not require scraping, automation, injections or bypassing site restrictions.
+          required: true
+        - label: I am willing to discuss implementation details and keep the change small.
+          required: true

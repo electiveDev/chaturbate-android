@@ -15,8 +15,8 @@ MainActivity
   ├─ MessageBus                 one-shot notices → snackbar
   └─ Compose UI
         ├─ DisclaimerScreen     first-run notice (unofficial, 18+)
-        ├─ BrowserScreen        top bar, WebView, error overlay, PiP/fullscreen
-        ├─ SettingsScreen       theme, PiP, data deletion, updates, about
+        ├─ BrowserScreen        top bar, WebView, error overlay, fullscreen
+        ├─ SettingsScreen       theme, data deletion, updates, about
         └─ components/Dialogs   update, about, page permission
 UpdateChecker (public GitHub API) ──► ReleaseParser / SemVer (pure, unit-tested)
 BrowserDataCleaner (public WebView APIs)
@@ -29,7 +29,7 @@ NetworkMonitor (ConnectivityManager)
 - `BrowserState` holds title, URL, progress, history availability, error, pending capture request and a generation counter. Compose observes it directly.
 - The WebView is created inside an `AndroidView` keyed by `state.generation`. On `onRenderProcessGone` the controller destroys the broken WebView, increments the generation and the UI builds a fresh one; the last URL is restored.
 - `onSaveInstanceState` stores the current URL only. After process death the page reloads; cookies, DOM storage and the sign-in session survive because they live in the WebView profile.
-- `onPause` pauses the WebView only when not in Picture-in-Picture, so PiP keeps playing while a backgrounded app stops.
+- `onPause` pauses the WebView. Leaving with Home or Recents finishes the task and ends the process, so nothing keeps playing in the background.
 
 ## Navigation policy
 
@@ -54,13 +54,14 @@ Chosen for compatibility with a media-heavy site, within hardening limits:
 - mixed content never allowed; cleartext blocked at the manifest level
 - single window mode; `window.open` targets the same WebView
 - Safe Browsing hit → `backToSafety`; SSL errors → `cancel()`
+- user agent: only the WebView markers (`; wv`, `Version/4.0`) are removed and the real Chromium version is kept; the site otherwise shows its unsupported-browser notice (measured: `display:block` → `display:none`)
 - third-party cookies accepted so embedded payment/verification flows work; that is a deliberate compatibility trade-off documented in [LEGAL.md](LEGAL.md) and [SECURITY.md](../SECURITY.md)
 
-## Fullscreen, PiP, back
+## Fullscreen, back, leaving the app
 
 - **Immersive mode** is a Compose-level state: toolbar hidden, system bars hidden, a close affordance appears; back exits it.
 - **HTML5 fullscreen** is intercepted in `WebChromeClient` and the page's own view is attached to a `FrameLayout` above the Compose tree, so the video surface keeps playing. Back or the page callback removes it.
-- **PiP** uses a 16:9 `PictureInPictureParams` and a source-rect hint from the WebView bounds. Android 12+ auto-enter is enabled only while the browser screen is visible and the setting is on; older versions use `onUserLeaveHint`.
+- **Leaving** with Home or Recents calls `finishAndRemoveTask()` and ends the process in `onDestroy`, so playback stops and no small-window or background session remains. Opening an external browser does not trigger this.
 - **Predictive back** is enabled in the manifest. A single `BackHandler` prioritises video fullscreen → immersive → WebView history; when it is disabled the system performs the predictive exit animation.
 
 ## Capture permissions

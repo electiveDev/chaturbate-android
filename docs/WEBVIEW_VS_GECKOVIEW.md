@@ -15,7 +15,6 @@ The app contains no player of its own. Playback, chat and the UI come from the s
 | HLS | MediaSource available; the site's hls.js path works. `canPlayType('application/vnd.apple.mpegurl')` reported non-empty on the test build | MSE support exists but is not the primary target of most web players |
 | WebRTC | `RTCPeerConnection` present; `getUserMedia` available on secure origins (measured) | Supported, but mobile integration and permission plumbing differ from Chromium |
 | HTML5 fullscreen | `WebChromeClient.onShowCustomView` works; needs a host view | Supported through its own fullscreen delegate |
-| Picture-in-Picture | Host activity behaviour, engine-agnostic | Same |
 | Ecosystem/maintenance | Zero engine maintenance by this project; security patches flow from Google | Engine updates, build size and NSS/Gecko security triage become this project's problem |
 | Privacy | Data in app sandbox; Google updates engine but adds no app telemetry | No Google component in the engine, but the app still talks to the same site |
 | Risk | Engine behaviour can change with WebView updates; device WebView may be outdated | Large, complex dependency; less common for Android single-site wrappers |
@@ -50,7 +49,7 @@ Reasons, in order:
 - The engine's version depends on the device; Settings shows it so bug reports are actionable.
 - WebView updates can change behaviour between releases; `docs/TESTING.md` defines the regression checks.
 - Users on devices with an ancient, never-updated WebView get a worse experience. The app does not bundle a fallback engine.
-- Chromium-specific behaviours (for example PiP rendering, fullscreen hand-off) are tested against the system engine only.
+- Chromium-specific behaviours (for example fullscreen hand-off) are tested against the system engine only.
 
 ## When to revisit
 

@@ -14,7 +14,7 @@ This list is deliberately blunt. If something is not verified, it says so.
 ## Verified manually on an Android 17 emulator
 
 - Site load and render, Cloudflare pass-through, title/history updates
-- Immersive fullscreen, rotation without reload, PiP enter/exit
+- Immersive fullscreen, rotation without reload
 - Offline error state and recovery
 - Deleting browsing data and the resulting signed-out state
 - Dark/light theme, edge-to-edge insets
@@ -27,7 +27,6 @@ This list is deliberately blunt. If something is not verified, it says so.
 - **Live stream playback with sound** — the codec path is proven by fixtures, the site's player is not
 - **Chat send/receive**, moderation UI
 - **Broadcaster camera/microphone flow** — the permission bridge exists and is unit-visible, but the site flow is untested
-- **PiP with a playing stream**; behaviour below Android 12
 - **Predictive back animation** with gestural navigation
 - **Battery and thermal behaviour** under sustained playback
 - **Update check** against a real published release (logic is unit-tested with fixtures)
@@ -42,7 +41,7 @@ This list is deliberately blunt. If something is not verified, it says so.
 - **WebView profile cleanup**: service workers, IndexedDB and CacheStorage have no public delete API before Android 14. "Delete browsing data" clears cookies, cache, DOM storage and form data; the settings screen links to system app-storage settings for a full wipe.
 - **Process death** reloads the page; only the URL is restored, not history or scroll position.
 - **Renderer crash** shows an error and rebuilds the WebView; page state is lost.
-- **PiP** shows the whole page, not a cropped video. No custom PiP actions.
+- **No background playback**: Home/Recents quit the app by design. There is no Picture-in-Picture mode.
 - **Landscape/tablet**: the site's own responsive layout applies; there is no app-level multi-column UI.
 - **Site changes** are outside this project's control; compatibility can regress with a site deployment or a WebView update.
 

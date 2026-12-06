@@ -73,11 +73,9 @@ import io.github.electivedev.chaturbateandroid.web.WebPermissionRequest
 @Composable
 fun BrowserScreen(
     controller: BrowserController,
-    isInPictureInPicture: Boolean,
     snackbarHostState: SnackbarHostState,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
-    onEnterPictureInPicture: () -> Unit,
     onClearData: () -> Unit,
 ) {
     val state = controller.state
@@ -137,7 +135,7 @@ fun BrowserScreen(
         }
     }
 
-    val chromeVisible = !immersive && !state.isVideoFullscreen && !isInPictureInPicture
+    val chromeVisible = !immersive && !state.isVideoFullscreen
     val webViewBackground = MaterialTheme.colorScheme.background.toArgb()
 
     Column(
@@ -158,7 +156,6 @@ fun BrowserScreen(
                 onBack = { controller.goBack() },
                 onReload = { controller.reload() },
                 onToggleImmersive = { immersive = !immersive },
-                onEnterPictureInPicture = onEnterPictureInPicture,
                 onOpenSettings = onOpenSettings,
                 onOpenAbout = onOpenAbout,
                 onClearData = onClearData,
@@ -274,7 +271,6 @@ private fun BrowserTopBar(
     onBack: () -> Unit,
     onReload: () -> Unit,
     onToggleImmersive: () -> Unit,
-    onEnterPictureInPicture: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     onClearData: () -> Unit,
@@ -316,13 +312,6 @@ private fun BrowserTopBar(
                     onClick = {
                         onMenuOpenChange(false)
                         onToggleImmersive()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_picture_in_picture)) },
-                    onClick = {
-                        onMenuOpenChange(false)
-                        onEnterPictureInPicture()
                     },
                 )
                 DropdownMenuItem(

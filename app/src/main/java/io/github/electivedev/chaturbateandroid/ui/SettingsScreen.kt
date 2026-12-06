@@ -108,14 +108,6 @@ fun SettingsScreen(
                 }
             }
 
-            SectionHeader(R.string.settings_section_video)
-            SwitchRow(
-                title = stringResource(R.string.settings_auto_pip),
-                summary = stringResource(R.string.settings_auto_pip_summary),
-                checked = settings.autoPictureInPicture,
-                onCheckedChange = settings::updateAutoPip,
-            )
-
             SectionHeader(R.string.settings_section_privacy)
             ActionRow(
                 title = stringResource(R.string.settings_clear_data),

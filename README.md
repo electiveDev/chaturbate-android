@@ -28,7 +28,7 @@ A deliberately small, maintained browser shell for one site:
 | Chat | Runs in the page; WebSocket transport |
 | Fullscreen | In-app immersive mode plus HTML5 native fullscreen via `WebChromeClient` |
 | Rotation | Handled in place; the page is not reloaded |
-| Picture-in-Picture | Manual action, plus optional auto-enter when leaving the app (Android 12+) |
+| Leaving the app | Home/Recents stop playback, remove the task and end the process; no background or small-window playback |
 | Back | Predictive back enabled; WebView history, immersive and video fullscreen take priority |
 | Display | Edge-to-edge, dark/light/system theme, own Material 3 palette |
 | Errors | Classified connection, timeout, TLS and HTTP failures with retry |
@@ -72,7 +72,7 @@ Honesty matters more than a feature checklist. Details and raw results: [docs/TE
 
 - Install, first-run disclaimer, launch (cold start ~0.7 s in the emulator)
 - Site loads and renders; Cloudflare challenge passes; title and history update
-- Immersive fullscreen, rotation without reload, Picture-in-Picture enter/exit (16:9 window)
+- Immersive fullscreen and rotation without reload
 - Offline detection and the classified error screen, then recovery via retry
 - Deleting browsing data (cookies/session gone, site asks for age confirmation again)
 - Dark and light theme, edge-to-edge insets
@@ -86,7 +86,7 @@ Honesty matters more than a feature checklist. Details and raw results: [docs/TE
 - Sign-in with a real account and session persistence across app restarts
 - Age verification (performed by the user; the app does not bypass it)
 - Live stream playback with sound, chat send/receive, broadcaster/camera flow
-- PiP with a playing stream, predictive-back animation on gestural navigation
+- Predictive-back animation on gestural navigation
 - Battery and thermal behaviour under sustained playback
 - Update check against a real published release
 
@@ -113,8 +113,9 @@ The site's own terms and the distribution implications are summarised in [docs/L
 
 ## Roadmap to 1.0.0
 
-- [x] 0.1.0-alpha: browser shell, hardened WebView, PiP, fullscreen, data deletion, update check, CI
-- [ ] 0.2.0: physical-device verification of login, playback, chat and PiP; fix findings
+- [x] 0.1.0-alpha: browser shell, hardened WebView, fullscreen, data deletion, update check, CI
+- [x] 0.1.1-alpha: supported-browser user agent, Home quits the app
+- [ ] 0.2.0: physical-device verification of login, playback and chat; fix findings
 - [ ] 0.3.0: accessibility pass, download handling decision, tablet/foldable layout
 - [ ] 0.9.0: release candidate with signed reproducible builds and a documented test matrix
 - [ ] 1.0.0: stable API/UX freeze, public release after explicit maintainer approval

@@ -37,9 +37,6 @@ fun AppRoot(
     controller: BrowserController,
     settings: AppSettings,
     messageBus: MessageBus,
-    isInPictureInPicture: Boolean,
-    onEnterPictureInPicture: () -> Unit,
-    onBrowserVisibleChanged: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -77,10 +74,6 @@ fun AppRoot(
         }
     }
 
-    LaunchedEffect(showSettings, isInPictureInPicture) {
-        onBrowserVisibleChanged(!showSettings && !isInPictureInPicture)
-    }
-
     LaunchedEffect(messageBus.message) {
         val text = messageBus.message ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
@@ -108,11 +101,9 @@ fun AppRoot(
         } else {
             BrowserScreen(
                 controller = controller,
-                isInPictureInPicture = isInPictureInPicture,
                 snackbarHostState = snackbarHostState,
                 onOpenSettings = { showSettings = true },
                 onOpenAbout = { showAbout = true },
-                onEnterPictureInPicture = onEnterPictureInPicture,
                 onClearData = { showClearData = true },
             )
         }

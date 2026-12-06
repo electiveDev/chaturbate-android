@@ -1,18 +1,11 @@
 package io.github.electivedev.chaturbateandroid
 
-import android.app.PictureInPictureParams
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import io.github.electivedev.chaturbateandroid.data.AppSettings
 import io.github.electivedev.chaturbateandroid.ui.AppRoot
 import io.github.electivedev.chaturbateandroid.ui.MessageBus
@@ -26,8 +19,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var controller: BrowserController
     private val messageBus = MessageBus()
 
-    private var isInPip by mutableStateOf(false)
-    private var browserVisible = false
+    /** Set while an external browser/app is opened, so that is not treated as leaving. */
+    private var externalActivityStarted = false
+
+    /** Set when the user leaves with Home/Recents: the task and process end. */
+    private var quitRequested = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -54,9 +50,6 @@ class MainActivity : ComponentActivity() {
                     controller = controller,
                     settings = settings,
                     messageBus = messageBus,
-                    isInPictureInPicture = isInPip,
-                    onEnterPictureInPicture = { enterPip() },
-                    onBrowserVisibleChanged = { visible -> updateBrowserVisible(visible) },
                 )
             }
         }
@@ -64,18 +57,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        externalActivityStarted = false
         controller.onActivityResumed()
-        updatePipParams()
     }
 
     override fun onPause() {
         super.onPause()
-        controller.onActivityPaused(isInPictureInPictureMode)
+        controller.onActivityPaused()
     }
 
     override fun onDestroy() {
         controller.destroy()
         super.onDestroy()
+        if (quitRequested) {
+            // Home means quit: no cached WebView, no background audio.
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -83,54 +80,24 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
 
-    override fun onPictureInPictureModeChanged(
-        isInPictureInPictureMode: Boolean,
-        newConfig: Configuration,
-    ) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        isInPip = isInPictureInPictureMode
-    }
-
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        // Android 12+ enters PiP itself through setAutoEnterEnabled.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            if (settings.autoPictureInPicture && settings.disclaimerAccepted && browserVisible) {
-                enterPip()
-            }
-        }
-    }
-
-    private fun updateBrowserVisible(visible: Boolean) {
-        if (browserVisible == visible) return
-        browserVisible = visible
-        updatePipParams()
-    }
-
-    private fun updatePipParams() {
-        val builder = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(16, 9))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(
-                settings.autoPictureInPicture && settings.disclaimerAccepted && browserVisible,
-            )
-        }
-        runCatching { setPictureInPictureParams(builder.build()) }
-    }
-
-    private fun enterPip() {
-        if (isInPictureInPictureMode) return
-        val params = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(16, 9))
-            .build()
-        runCatching { enterPictureInPictureMode(params) }
+        // Home or Recents: stop playback and remove the task instead of keeping
+        // the page (or a small window) alive in the background.
+        if (externalActivityStarted || isFinishing) return
+        quitRequested = true
+        finishAndRemoveTask()
     }
 
     private fun openExternally(url: String) {
+        externalActivityStarted = true
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { startActivity(intent) }
-            .onFailure { messageBus.show(getString(R.string.notice_no_app_for_link)) }
+            .onFailure {
+                externalActivityStarted = false
+                messageBus.show(getString(R.string.notice_no_app_for_link))
+            }
     }
 
     private companion object {

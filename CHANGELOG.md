@@ -12,6 +12,22 @@ All notable changes to this project are documented here. The format follows
 - Download handling decision and tablet/foldable layout
 - Accessibility sweep (TalkBack labels, large font, high contrast)
 
+## [0.1.1-alpha] - 2026-12-06
+
+Compatibility and behaviour fix on top of the first alpha.
+
+### Fixed
+
+- The site's "unsupported browser" notice is gone: the WebView-only user-agent markers
+  (`; wv`, `Version/4.0`) are stripped while the real Chromium version is kept.
+  Measured before/after: notice `display:block` (371 px) to `display:none` (0 px).
+
+### Changed
+
+- Leaving with Home or Recents now quits: the task is removed and the process ends,
+  so playback does not continue in the background or in a small window.
+- Picture-in-Picture removed together with its setting and menu action.
+
 ## [0.1.0-alpha] - 2026-12-06
 
 First internal alpha. Installable, signed APK for manual testing.
@@ -40,5 +56,6 @@ First internal alpha. Installable, signed APK for manual testing.
 - Downloads are not implemented
 - Battery and thermal behaviour are unmeasured on real hardware
 
-[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.1.0-alpha...HEAD
+[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.1.1-alpha...HEAD
+[0.1.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.1.1-alpha
 [0.1.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.1.0-alpha

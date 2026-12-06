@@ -24,9 +24,6 @@ class AppSettings(context: Context) {
     var themeMode: ThemeMode by mutableStateOf(readThemeMode())
         private set
 
-    var autoPictureInPicture: Boolean by mutableStateOf(prefs.getBoolean(KEY_AUTO_PIP, true))
-        private set
-
     var checkForUpdatesOnStart: Boolean by mutableStateOf(prefs.getBoolean(KEY_UPDATES, true))
         private set
 
@@ -42,11 +39,6 @@ class AppSettings(context: Context) {
     fun selectTheme(mode: ThemeMode) {
         themeMode = mode
         prefs.edit { putString(KEY_THEME, mode.name) }
-    }
-
-    fun updateAutoPip(enabled: Boolean) {
-        autoPictureInPicture = enabled
-        prefs.edit { putBoolean(KEY_AUTO_PIP, enabled) }
     }
 
     fun updateCheckOnStart(enabled: Boolean) {
@@ -77,7 +69,6 @@ class AppSettings(context: Context) {
     private companion object {
         const val PREFS_NAME = "app_settings"
         const val KEY_THEME = "theme_mode"
-        const val KEY_AUTO_PIP = "auto_pip"
         const val KEY_UPDATES = "update_check"
         const val KEY_LAST_CHECK = "last_update_check"
         const val KEY_SKIPPED_VERSION = "skipped_update_version"

@@ -1,6 +1,6 @@
 # Testing
 
-## Environment used for 0.1.0-alpha
+## Environment used for 0.1.1-alpha
 
 | Item | Value |
 |---|---|
@@ -15,7 +15,7 @@ The emulator is not a substitute for a phone: no real camera, no sustained therm
 ## Automated results
 
 ```text
-:app:testDebugUnitTest        30 tests, 0 failures
+:app:testDebugUnitTest        33 tests, 0 failures
 :app:lintDebug                BUILD SUCCESSFUL (0 errors)
 :app:connectedDebugAndroidTest 3 tests, 0 failures
 ```
@@ -39,7 +39,8 @@ Fixtures are served through `WebViewAssetLoader` under `https://appassets.androi
 | Title and back availability update | Pass |
 | Rotate portrait → landscape → portrait, page preserved | Pass |
 | Immersive fullscreen, exit affordance, bars hidden/restored | Pass |
-| Picture-in-Picture via menu, 16:9 window, expand | Pass |
+| Home/Recents: task removed, process ends, no background playback | Pass |
+| Unsupported-browser notice hidden (stock UA: display:block/371 px, cleaned UA: display:none/0 px) | Pass |
 | Airplane mode → reload → classified offline error → retry after reconnect | Pass |
 | Delete browsing data → site asks for age confirmation again | Pass |
 | Dark mode via system setting (app chrome follows, site untouched) | Pass |
@@ -67,7 +68,7 @@ Battery and thermal behaviour were **not measured**; emulator battery statistics
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-For a manual pass: install the release APK, accept the disclaimer, load the site, then walk the table above. Rotate, enter/exit PiP, toggle airplane mode, clear data and switch the system theme.
+For a manual pass: install the release APK, accept the disclaimer, load the site, then walk the table above. Rotate, toggle fullscreen, press Home, toggle airplane mode, clear data and switch the system theme.
 
 ## Regression checklist for future releases
 
@@ -75,7 +76,7 @@ For a manual pass: install the release APK, accept the disclaimer, load the site
 2. Video plays with sound on a real account, in normal and fullscreen mode
 3. Chat sends and receives a message
 4. Sign-in persists after force-stop and after reboot
-5. PiP keeps playing; back exits PiP/fullscreen before navigating history
+5. Home/Recents quit the app; back exits fullscreen before navigating history
 6. Offline error appears and retry recovers
 7. "Delete browsing data" signs the user out
 8. Update check finds a newer published release and the link opens GitHub

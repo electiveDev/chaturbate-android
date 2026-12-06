@@ -1,0 +1,128 @@
+# chaturbate-android
+
+An unofficial, open-source Android client for [chaturbate.com](https://chaturbate.com/), built with Kotlin, Jetpack Compose and the system Android WebView.
+
+> **Unofficial third-party project.** This app is not affiliated with, endorsed by, sponsored by, or connected to chaturbate.com or its operator. "Chaturbate" and all related marks belong to their owners. The app uses its own icon and contains no official branding. All content is served by the website; the app only displays it.
+>
+> **Adults only.** The website contains adult material. Use is limited to persons who are of legal age in their jurisdiction and for whom accessing such material is legal.
+
+[![CI](https://github.com/electiveDev/chaturbate-android/actions/workflows/ci.yml/badge.svg)](https://github.com/electiveDev/chaturbate-android/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/electiveDev/chaturbate-android/actions/workflows/codeql.yml/badge.svg)](https://github.com/electiveDev/chaturbate-android/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+## What this is
+
+A deliberately small, maintained browser shell for one site:
+
+- **One job, done well.** A hardened WebView with a native chrome, not a general-purpose browser and not a scraper.
+- **No backend, no telemetry.** No analytics SDKs, no advertising, no tracking. The only outbound request the app makes on its own is an optional update check against this repository's public GitHub releases.
+- **No JavaScript bridge.** The site runs in the normal WebView sandbox. There is no `addJavascriptInterface`, no injected userscript and no response rewriting.
+- **Least privilege.** `INTERNET` and `ACCESS_NETWORK_STATE`; `CAMERA`/`RECORD_AUDIO` are declared but requested only if the signed-in page asks to capture, one dialog at a time.
+
+## Features
+
+| Area | Implementation |
+|---|---|
+| Video and audio | System WebView (Chromium); HTML5, MediaSource/hls.js and WebRTC playback paths |
+| Sessions | Persistent WebView cookie store and DOM storage; survives restarts |
+| Chat | Runs in the page; WebSocket transport |
+| Fullscreen | In-app immersive mode plus HTML5 native fullscreen via `WebChromeClient` |
+| Rotation | Handled in place; the page is not reloaded |
+| Picture-in-Picture | Manual action, plus optional auto-enter when leaving the app (Android 12+) |
+| Back | Predictive back enabled; WebView history, immersive and video fullscreen take priority |
+| Display | Edge-to-edge, dark/light/system theme, own Material 3 palette |
+| Errors | Classified connection, timeout, TLS and HTTP failures with retry |
+| Privacy | One-tap deletion of cookies, cache, DOM storage and form data |
+| Updates | Optional check against GitHub releases with semantic-version comparison |
+
+## Requirements
+
+- Android 8.0 (API 26) or newer; developed and tested against Android 17 (API 37)
+- A current Android System WebView (the app reports the installed engine version in Settings)
+- No special hardware; the APK is architecture-independent (no native libraries), so it runs on ARM64, ARMv7 and x86_64
+
+## Install (test builds)
+
+Download the APK from [Releases](https://github.com/electiveDev/chaturbate-android/releases), verify the published SHA-256, then:
+
+```bash
+sha256sum -c chaturbate-android-<version>-universal.apk.sha256
+adb install -r chaturbate-android-<version>-universal.apk
+```
+
+Release builds are signed by the maintainer. Debug builds use the debug key and a `.debug` application id so both can coexist.
+
+## Build
+
+```bash
+./gradlew assembleDebug          # debug APK
+./gradlew testDebugUnitTest       # JVM unit tests
+./gradlew lintDebug               # Android Lint
+./gradlew connectedDebugAndroidTest  # instrumentation tests (device/emulator)
+./gradlew assembleRelease         # signed release, needs keystore.properties
+```
+
+Full instructions, signing setup and CI secrets: [docs/BUILD.md](docs/BUILD.md).
+
+## Tested vs. still manual
+
+Honesty matters more than a feature checklist. Details and raw results: [docs/TESTING.md](docs/TESTING.md).
+
+**Verified on an Android 17 emulator (Pixel 10a profile, WebView 145):**
+
+- Install, first-run disclaimer, launch (cold start ~0.7 s in the emulator)
+- Site loads and renders; Cloudflare challenge passes; title and history update
+- Immersive fullscreen, rotation without reload, Picture-in-Picture enter/exit (16:9 window)
+- Offline detection and the classified error screen, then recovery via retry
+- Deleting browsing data (cookies/session gone, site asks for age confirmation again)
+- Dark and light theme, edge-to-edge insets
+- Engine capabilities: MediaSource, H.264/AAC via MSE, native HLS `canPlayType`, WebRTC, WebSocket, WebGL, IndexedDB, DOM storage
+- Real H.264/AAC decode from a local fixture, including decoded audio frames
+- Cookie and `localStorage` persistence across WebView recreation
+- Release APK installs, runs in its production configuration, and is `apksigner`-verified
+
+**Requires manual verification on a physical device (account or hardware dependent):**
+
+- Sign-in with a real account and session persistence across app restarts
+- Age verification (performed by the user; the app does not bypass it)
+- Live stream playback with sound, chat send/receive, broadcaster/camera flow
+- PiP with a playing stream, predictive-back animation on gestural navigation
+- Battery and thermal behaviour under sustained playback
+- Update check against a real published release
+
+## Privacy and security
+
+- No analytics, crash reporting, advertising or third-party SDKs.
+- No embedded credentials; nothing is sent anywhere except the site and the optional GitHub release check.
+- TLS and certificate validation are never disabled; certificate errors are surfaced and the connection is cancelled.
+- Only `chaturbate.com` and its subdomains load in-app; other links open in the system browser, non-HTTP(S) schemes are refused.
+- Sessions live in the app-private WebView profile, protected by the Android app sandbox and file-based encryption; backups are disabled.
+- See [SECURITY.md](SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Known limitations
+
+Read [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Highlights: service-worker and IndexedDB data has no public delete API before Android 14 (the app links to system storage settings), downloads are not implemented, and site behaviour can change at any time.
+
+## Why WebView and not GeckoView
+
+Measured trade-offs, engine data and the decision record: [docs/WEBVIEW_VS_GECKOVIEW.md](docs/WEBVIEW_VS_GECKOVIEW.md).
+
+## Legal
+
+The site's own terms and the distribution implications are summarised in [docs/LEGAL.md](docs/LEGAL.md). This project is not legal advice. It does not bypass age verification, geo-restrictions, paywalls or DRM.
+
+## Roadmap to 1.0.0
+
+- [x] 0.1.0-alpha: browser shell, hardened WebView, PiP, fullscreen, data deletion, update check, CI
+- [ ] 0.2.0: physical-device verification of login, playback, chat and PiP; fix findings
+- [ ] 0.3.0: accessibility pass, download handling decision, tablet/foldable layout
+- [ ] 0.9.0: release candidate with signed reproducible builds and a documented test matrix
+- [ ] 1.0.0: stable API/UX freeze, public release after explicit maintainer approval
+
+## Contributing
+
+Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; by participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+MIT — see [LICENSE](LICENSE). The licence covers this app's source code only, not the website, its content or its trademarks.

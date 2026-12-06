@@ -25,6 +25,7 @@ A deliberately small, maintained browser shell for one site:
 |---|---|
 | Video and audio | System WebView (Chromium); HTML5, MediaSource/hls.js and WebRTC playback paths |
 | Sessions | Persistent WebView cookie store and DOM storage; survives restarts |
+| Start page | Home or your followed cams (requires a signed-in session) |
 | Chat | Runs in the page; WebSocket transport |
 | Fullscreen | In-app immersive mode plus HTML5 native fullscreen via `WebChromeClient` |
 | Rotation | Handled in place; the page is not reloaded |
@@ -115,7 +116,7 @@ The site's own terms and the distribution implications are summarised in [docs/L
 
 - [x] 0.1.0-alpha: browser shell, hardened WebView, fullscreen, data deletion, update check, CI
 - [x] 0.1.1-alpha: supported-browser user agent, Home quits the app
-- [ ] 0.2.0: physical-device verification of login, playback and chat; fix findings
+- [ ] 0.2.0: physical-device verification of login, playback and chat; start-page option
 - [ ] 0.3.0: accessibility pass, download handling decision, tablet/foldable layout
 - [ ] 0.9.0: release candidate with signed reproducible builds and a documented test matrix
 - [ ] 1.0.0: stable API/UX freeze, public release after explicit maintainer approval

@@ -15,7 +15,7 @@ The emulator is not a substitute for a phone: no real camera, no sustained therm
 ## Automated results
 
 ```text
-:app:testDebugUnitTest        33 tests, 0 failures
+:app:testDebugUnitTest        35 tests, 0 failures
 :app:lintDebug                BUILD SUCCESSFUL (0 errors)
 :app:connectedDebugAndroidTest 3 tests, 0 failures
 ```
@@ -41,6 +41,7 @@ Fixtures are served through `WebViewAssetLoader` under `https://appassets.androi
 | Immersive fullscreen, exit affordance, bars hidden/restored | Pass |
 | Home/Recents: task removed, process ends, no background playback | Pass |
 | Unsupported-browser notice hidden (stock UA: display:block/371 px, cleaned UA: display:none/0 px) | Pass |
+| Start page switch to followed cams persists across restart and is requested | Pass |
 | Airplane mode → reload → classified offline error → retry after reconnect | Pass |
 | Delete browsing data → site asks for age confirmation again | Pass |
 | Dark mode via system setting (app chrome follows, site untouched) | Pass |

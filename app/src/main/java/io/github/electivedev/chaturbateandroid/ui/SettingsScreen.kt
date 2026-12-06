@@ -40,6 +40,7 @@ import io.github.electivedev.chaturbateandroid.BuildConfig
 import io.github.electivedev.chaturbateandroid.R
 import io.github.electivedev.chaturbateandroid.data.AppSettings
 import io.github.electivedev.chaturbateandroid.data.ThemeMode
+import io.github.electivedev.chaturbateandroid.web.StartPage
 import io.github.electivedev.chaturbateandroid.update.ReleaseInfo
 import io.github.electivedev.chaturbateandroid.update.UpdateCheckResult
 import io.github.electivedev.chaturbateandroid.update.UpdateChecker
@@ -107,6 +108,26 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            SectionHeader(R.string.settings_section_start_page)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StartPage.entries.forEach { page ->
+                    FilterChip(
+                        selected = settings.startPage == page,
+                        onClick = { settings.selectStartPage(page) },
+                        label = { Text(stringResource(startPageLabel(page))) },
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.settings_start_page_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
 
             SectionHeader(R.string.settings_section_privacy)
             ActionRow(
@@ -237,6 +258,12 @@ private sealed interface UpdateUiState {
     data object UpToDate : UpdateUiState
     data class Available(val release: ReleaseInfo) : UpdateUiState
     data class Failed(val reason: String) : UpdateUiState
+}
+
+@StringRes
+private fun startPageLabel(page: StartPage): Int = when (page) {
+    StartPage.HOME -> R.string.start_page_home
+    StartPage.FOLLOWED_CAMS -> R.string.start_page_followed_cams
 }
 
 @StringRes

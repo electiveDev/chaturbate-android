@@ -24,7 +24,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Tests and checks
 
 ```bash
-./gradlew :app:testDebugUnitTest        # 33 JVM tests
+./gradlew :app:testDebugUnitTest        # 35 JVM tests
 ./gradlew :app:lintDebug                # Android Lint (fails on errors)
 ./gradlew :app:connectedDebugAndroidTest # 3 instrumentation tests, needs a device
 ```

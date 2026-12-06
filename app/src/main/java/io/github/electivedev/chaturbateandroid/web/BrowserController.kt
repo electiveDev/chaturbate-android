@@ -49,6 +49,10 @@ class BrowserController(
     var webView: WebView? = null
         private set
 
+    init {
+        state.url = settings.startPage.url
+    }
+
     // region WebView lifecycle
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -124,8 +128,8 @@ class BrowserController(
 
     fun loadHome() {
         state.error = null
-        state.url = SitePolicy.HOME_URL
-        webView?.loadUrl(SitePolicy.HOME_URL)
+        state.url = settings.startPage.url
+        webView?.loadUrl(state.url)
     }
 
     fun goBack(): Boolean {
@@ -165,7 +169,7 @@ class BrowserController(
         state.title = null
         state.canGoBack = false
         state.progress = 0
-        webView?.loadUrl(SitePolicy.HOME_URL)
+        webView?.loadUrl(settings.startPage.url)
     }
 
     fun destroy() {

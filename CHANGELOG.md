@@ -12,6 +12,18 @@ All notable changes to this project are documented here. The format follows
 - Download handling decision and tablet/foldable layout
 - Accessibility sweep (TalkBack labels, large font, high contrast)
 
+## [0.2.0-alpha] - 2026-12-06
+
+### Added
+
+- Start-page option: open the site home or your followed cams. The choice is stored
+  locally, applies on the next start and after deleting browsing data, and needs a
+  signed-in session for the followed-cams view.
+
+### Changed
+
+- Gradle 9.9.3 and Kotlin 2.5.0 (Dependabot #1), built and tested locally and in CI.
+
 ## [0.1.1-alpha] - 2026-12-06
 
 Compatibility and behaviour fix on top of the first alpha.
@@ -56,6 +68,7 @@ First internal alpha. Installable, signed APK for manual testing.
 - Downloads are not implemented
 - Battery and thermal behaviour are unmeasured on real hardware
 
-[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.1.1-alpha...HEAD
+[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.2.0-alpha...HEAD
+[0.2.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.2.0-alpha
 [0.1.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.1.1-alpha
 [0.1.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.1.0-alpha

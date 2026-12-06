@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import io.github.electivedev.chaturbateandroid.web.StartPage
 
 /** How the app chrome follows the system theme. */
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -24,6 +25,9 @@ class AppSettings(context: Context) {
     var themeMode: ThemeMode by mutableStateOf(readThemeMode())
         private set
 
+    var startPage: StartPage by mutableStateOf(readStartPage())
+        private set
+
     var checkForUpdatesOnStart: Boolean by mutableStateOf(prefs.getBoolean(KEY_UPDATES, true))
         private set
 
@@ -39,6 +43,11 @@ class AppSettings(context: Context) {
     fun selectTheme(mode: ThemeMode) {
         themeMode = mode
         prefs.edit { putString(KEY_THEME, mode.name) }
+    }
+
+    fun selectStartPage(page: StartPage) {
+        startPage = page
+        prefs.edit { putString(KEY_START_PAGE, page.name) }
     }
 
     fun updateCheckOnStart(enabled: Boolean) {
@@ -61,6 +70,11 @@ class AppSettings(context: Context) {
         prefs.edit { putString(KEY_SKIPPED_VERSION, version) }
     }
 
+    private fun readStartPage(): StartPage {
+        val stored = prefs.getString(KEY_START_PAGE, null) ?: return StartPage.HOME
+        return runCatching { StartPage.valueOf(stored) }.getOrDefault(StartPage.HOME)
+    }
+
     private fun readThemeMode(): ThemeMode {
         val stored = prefs.getString(KEY_THEME, null) ?: return ThemeMode.SYSTEM
         return runCatching { ThemeMode.valueOf(stored) }.getOrDefault(ThemeMode.SYSTEM)
@@ -69,6 +83,7 @@ class AppSettings(context: Context) {
     private companion object {
         const val PREFS_NAME = "app_settings"
         const val KEY_THEME = "theme_mode"
+        const val KEY_START_PAGE = "start_page"
         const val KEY_UPDATES = "update_check"
         const val KEY_LAST_CHECK = "last_update_check"
         const val KEY_SKIPPED_VERSION = "skipped_update_version"

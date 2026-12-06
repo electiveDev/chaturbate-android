@@ -26,6 +26,9 @@ object SitePolicy {
     /** Entry point of the embedded site. */
     const val HOME_URL: String = "https://chaturbate.com/"
 
+    /** The signed-in user's followed cams. */
+    const val FOLLOWED_CAMS_URL: String = "https://chaturbate.com/followed-cams/"
+
     /** Domains that may be rendered in-app. Subdomains are included. */
     val allowedDomains: List<String> = listOf("chaturbate.com")
 

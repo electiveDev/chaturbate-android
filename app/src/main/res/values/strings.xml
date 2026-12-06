@@ -62,6 +62,10 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_section_start_page">Start page</string>
+    <string name="settings_start_page_summary">Applies the next time the app starts. Followed cams needs a signed-in session; otherwise the site asks you to sign in.</string>
+    <string name="start_page_home">Home</string>
+    <string name="start_page_followed_cams">Followed cams</string>
     <string name="settings_section_privacy">Privacy and data</string>
     <string name="settings_clear_data">Delete all browsing data</string>
     <string name="settings_clear_data_summary">Cookies, sign-in sessions, cache, local storage and form data. You will be signed out.</string>

@@ -43,6 +43,7 @@ This list is deliberately blunt. If something is not verified, it says so.
 - **Renderer crash** shows an error and rebuilds the WebView; page state is lost.
 - **No background playback**: Home/Recents quit the app by design. There is no Picture-in-Picture mode.
 - **Landscape/tablet**: the site's own responsive layout applies; there is no app-level multi-column UI.
+- **Followed-cams start page** requires a signed-in session; otherwise the site redirects to its sign-in page.
 - **Site changes** are outside this project's control; compatibility can regress with a site deployment or a WebView update.
 
 ## Legal and policy constraints

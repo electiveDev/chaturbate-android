@@ -105,6 +105,9 @@ class BrowserController(
             useWideViewPort = true
             textZoom = 100
             cacheMode = WebSettings.LOAD_DEFAULT
+            // Present the real Chromium engine without WebView-only markers,
+            // which sites otherwise read as an unsupported browser.
+            userAgentString = UserAgent.forSite(WebSettings.getDefaultUserAgent(view.context))
             // Hardened defaults: no local file access, no saved form data.
             allowFileAccess = false
             allowContentAccess = false
@@ -151,9 +154,9 @@ class BrowserController(
         webView?.onResume()
     }
 
-    fun onActivityPaused(inPictureInPicture: Boolean) {
-        // While in PiP the page must keep playing; otherwise stop timers and media.
-        if (!inPictureInPicture) webView?.onPause()
+    fun onActivityPaused() {
+        // Leaving the app stops timers and media; Home finishes the task entirely.
+        webView?.onPause()
     }
 
     fun clearBrowsingData() {

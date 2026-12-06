@@ -16,6 +16,11 @@ Only the latest release of each supported line receives fixes.
 Use GitHub's private vulnerability reporting for this repository:
 *Security → Report a vulnerability* (or the *Report a vulnerability* button under the Security tab).
 
+Private vulnerability reporting requires the repository to be public or to have GitHub
+Advanced Security. While the repository is still private during staging, contact the
+maintainer through their GitHub profile instead of opening a public issue. Never post
+exploit details publicly.
+
 Please include the affected version, Android version, reproduction steps and impact. You can expect an initial response within seven days. Confirmed issues are fixed in a private branch, released with an advisory, and credited unless you prefer otherwise.
 
 There is no bug bounty.

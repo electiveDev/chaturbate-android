@@ -16,6 +16,10 @@ jobs:
   release:
     name: Signed release APK
     runs-on: ubuntu-latest
+    # Signing secrets live in this environment, not at repository scope, and only
+    # v* tags may deploy to it. The environment asks the maintainer for approval;
+    # self-review stays allowed because there is a single maintainer.
+    environment: release
     timeout-minutes: 30
     permissions:
       contents: write

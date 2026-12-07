@@ -54,7 +54,11 @@ jobs:
           "$SDKMANAGER" "platforms;android-37.1" "build-tools;36.0.0" || true
 
       - name: Compile for CodeQL
-        run: ./gradlew --no-daemon :app:assembleDebug -x lint
+        # CodeQL needs real compiler invocations. A restored Gradle build cache
+        # replays compileDebugKotlin FROM-CACHE, which leaves the database empty
+        # ("didn't build any of it"), so the cache is disabled and every task is
+        # forced to run for this build.
+        run: ./gradlew --no-daemon --no-build-cache --rerun-tasks :app:assembleDebug -x lint
 
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4

@@ -100,10 +100,17 @@ jobs:
           EXPECTED_CERT_SHA256: cf5b1a0e4fa5d930c3760791f61b2526376e8043fea6835e3d04119438cbb67f
         run: |
           set -euo pipefail
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
-          test -n "$APKSIGNER"
-          test -n "$AAPT2"
+          # Pin the tools that "Install Android SDK packages" installs. The
+          # runner image also ships newer build-tools whose apksigner output
+          # changes between versions, so picking the highest version is neither
+          # deterministic nor safe to parse.
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          AAPT2="$BUILD_TOOLS/aapt2"
+          test -x "$APKSIGNER"
+          test -x "$AAPT2"
+          echo "apksigner: $APKSIGNER"
+          echo "aapt2: $AAPT2"
           APK=app/build/outputs/apk/release/app-release.apk
           test -f "$APK"
 
@@ -129,8 +136,16 @@ jobs:
           fi
 
           CERTS=$("$APKSIGNER" verify --print-certs "$APK")
-          if ! printf '%s\n' "$CERTS" | grep -F "Signer #1 certificate SHA-256 digest: ${EXPECTED_CERT_SHA256}" >/dev/null; then
+          # The signer label is version dependent: build-tools 36 prints
+          # "Signer #1 certificate SHA-256 digest: ..." while build-tools 37
+          # prints "V2 Signer: certificate SHA-256 digest: ...". Match the part
+          # that is stable across versions, then require every distinct signer
+          # digest to equal the expected release certificate.
+          DIGESTS=$(printf '%s\n' "$CERTS" | tr -d '\r' | sed -n 's/.*certificate SHA-256 digest: *//p' | sort -u)
+          if [ -z "$DIGESTS" ] || [ "$DIGESTS" != "$EXPECTED_CERT_SHA256" ]; then
             echo "APK signing certificate does not match the expected release identity." >&2
+            printf 'Expected signer SHA-256: %s\n' "$EXPECTED_CERT_SHA256" >&2
+            printf 'Found signer SHA-256: %s\n' "${DIGESTS:-<none>}" >&2
             exit 1
           fi
 

@@ -27,6 +27,8 @@ object LockTiming {
     ): Boolean {
         if (backgroundedAt == null) return false
         if (interval == AutoLockInterval.IMMEDIATELY) return true
+        // A clock that jumped backwards must never shorten the wait.
+        if (now < backgroundedAt) return true
         return now - backgroundedAt >= interval.millis
     }
 }

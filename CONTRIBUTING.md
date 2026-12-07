@@ -36,6 +36,13 @@ Not accepted:
 - Bundling the site's assets, logos or trademarks
 - Anything that violates the site's terms or applicable law
 
+## Licensing of contributions
+
+The project is MIT licensed (see `LICENSE`). By submitting a pull request, patch or
+other contribution, you agree that it is licensed under the MIT License on the same
+terms as the project (inbound = outbound). You keep the copyright in your contribution;
+no copyright assignment, CLA or DCO sign-off is required.
+
 ## Code style
 
 - Kotlin, 4-space indentation, official Kotlin style, trailing commas where already used

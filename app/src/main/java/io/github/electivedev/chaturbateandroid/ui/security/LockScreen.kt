@@ -69,7 +69,7 @@ fun LockScreen(
     var errorText by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var lockoutRemaining by remember { mutableLongStateOf(store.remainingLockoutMs()) }
-    var biometricStatus by remember { mutableStateOf(biometric.status()) }
+    var biometricStatus by remember { mutableStateOf(BiometricStatus.UNAVAILABLE) }
     var showRecovery by remember { mutableStateOf(false) }
 
     val pinLength = store.pinLength
@@ -87,10 +87,20 @@ fun LockScreen(
 
     BackHandler { /* the lock screen cannot be dismissed */ }
 
-    LaunchedEffect(Unit) {
+    // Reads the encrypted verifier once, off the main thread (R2).
+    LaunchedEffect(Unit) { store.preload() }
+
+    // Probe the biometric status off the main thread (R2).
+    LaunchedEffect(Unit) { biometricStatus = biometric.statusAsync() }
+
+    // Countdown only while a lockout is actually pending: the effect is keyed on
+    // the persisted failure counters and stops as soon as the deadline passes (R3).
+    LaunchedEffect(store.failures, store.lastFailureAt) {
         while (true) {
-            lockoutRemaining = store.remainingLockoutMs()
-            delay(1_000)
+            val remaining = store.remainingLockoutMs()
+            lockoutRemaining = remaining
+            if (remaining <= 0L) break
+            delay(minOf(remaining, 1_000L))
         }
     }
 

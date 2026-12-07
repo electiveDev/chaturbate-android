@@ -89,7 +89,20 @@ The lock is a process singleton (`security/AppLock`), created by the first activ
 
 ## Update check
 
-`GET https://api.github.com/repos/<owner>/<repo>/releases?per_page=30` with `HttpURLConnection`, no token, no third-party stack. Releases are parsed defensively (`org.json`), drafts skipped, pre-releases only considered when the running version itself is a pre-release, and versions compared with a spec-correct SemVer implementation. The check runs at most once per 24 h and can be disabled; failures are silent in the background and visible when started from Settings.
+`GET https://api.github.com/repos/<owner>/<repo>/releases?per_page=30` with `HttpURLConnection`, no token, no third-party stack. Releases are parsed defensively (`org.json`), drafts skipped, pre-releases only considered when the running version itself is a pre-release, and versions compared with a spec-correct SemVer implementation. The check runs at most once per 24 h and can be disabled. A failed automatic
+check stores a one-hour cool-down, so a broken network is not retried on every
+unlock; a manual check ignores it. Failures are silent in the background and
+visible when started from Settings. A response that is not a JSON array, or an
+array without a single usable release, counts as a failure instead of "up to
+date". Release links are only kept when the API's `html_url` points at this
+repository on github.com; otherwise the canonical tag page is built from the
+configured repository.
+
+Updates are installed through the browser: the app opens the release page, the
+user downloads the APK there, and Android's package installer verifies the
+signing certificate against the installed app. The app itself never downloads
+or installs packages and declares no install permission, so it contains no APK
+signature verification of its own; that check belongs to the platform.
 
 ## Data deletion
 

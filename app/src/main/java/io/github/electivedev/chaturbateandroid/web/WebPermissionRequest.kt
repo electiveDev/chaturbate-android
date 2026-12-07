@@ -1,6 +1,7 @@
 package io.github.electivedev.chaturbateandroid.web
 
 import android.webkit.PermissionRequest
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A camera/microphone request coming from the embedded page.
@@ -15,15 +16,26 @@ class WebPermissionRequest(
     private val request: PermissionRequest,
 ) {
 
-    val wantsCamera: Boolean = resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+    /** Only camera and microphone are ever granted; other resources are dropped. */
+    val approvedResources: List<String> = WebPermissionResources.approved(resources)
 
-    val wantsMicrophone: Boolean = resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+    /** A WebView request may only be answered once, e.g. lock and callback may both deny. */
+    private val answered = AtomicBoolean(false)
+
+    val wantsCamera: Boolean = approvedResources.contains(WebPermissionResources.VIDEO_CAPTURE)
+
+    val wantsMicrophone: Boolean = approvedResources.contains(WebPermissionResources.AUDIO_CAPTURE)
 
     fun grant() {
-        request.grant(request.resources)
+        if (!answered.compareAndSet(false, true)) return
+        if (approvedResources.isEmpty()) {
+            request.deny()
+        } else {
+            request.grant(approvedResources.toTypedArray())
+        }
     }
 
     fun deny() {
-        request.deny()
+        if (answered.compareAndSet(false, true)) request.deny()
     }
 }

@@ -22,6 +22,14 @@ import javax.crypto.spec.GCMParameterSpec
 object KeystoreVault {
 
     private const val KEY_ALIAS = "app_lock_vault_v1"
+
+    /**
+     * Cached handle for the current process. Building the key loads the whole
+     * keystore, which is measurable work; the handle stays valid until the key
+     * is deleted (see [deleteKey]) and is not secret material by itself.
+     */
+    @Volatile
+    private var cachedKey: SecretKey? = null
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128

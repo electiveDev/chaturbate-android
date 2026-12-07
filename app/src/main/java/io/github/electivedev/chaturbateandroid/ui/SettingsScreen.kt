@@ -43,6 +43,7 @@ import io.github.electivedev.chaturbateandroid.data.ThemeMode
 import io.github.electivedev.chaturbateandroid.security.AppLockStore
 import io.github.electivedev.chaturbateandroid.security.BiometricUnlock
 import io.github.electivedev.chaturbateandroid.security.LockController
+import io.github.electivedev.chaturbateandroid.ui.components.LicenseDialog
 import io.github.electivedev.chaturbateandroid.ui.security.SecuritySettingsSection
 import io.github.electivedev.chaturbateandroid.web.StartPage
 import io.github.electivedev.chaturbateandroid.update.ReleaseInfo
@@ -66,12 +67,20 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
+    var showLicenses by remember { mutableStateOf(false) }
 
     fun runUpdateCheck() {
         updateState = UpdateUiState.Checking
         scope.launch {
             val result = UpdateChecker(BuildConfig.GITHUB_REPO).check(BuildConfig.VERSION_NAME)
-            settings.markUpdateChecked(System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            // A manual check is never blocked by the cool-down, but it updates the
+            // timestamps so the background check does not immediately repeat it.
+            if (result is UpdateCheckResult.Failed) {
+                settings.recordUpdateFailure(now)
+            } else {
+                settings.recordUpdateSuccess(now)
+            }
             updateState = when (result) {
                 is UpdateCheckResult.UpdateAvailable -> UpdateUiState.Available(result.release)
                 UpdateCheckResult.UpToDate -> UpdateUiState.UpToDate
@@ -244,12 +253,22 @@ fun SettingsScreen(
             ) {
                 Text(stringResource(R.string.settings_source))
             }
-            Text(
-                text = stringResource(R.string.settings_license),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_license),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { showLicenses = true }) {
+                    Text(stringResource(R.string.about_licenses))
+                }
+            }
             HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
             Text(
                 text = stringResource(R.string.about_body),
@@ -258,6 +277,10 @@ fun SettingsScreen(
                 modifier = Modifier.padding(20.dp),
             )
         }
+    }
+
+    if (showLicenses) {
+        LicenseDialog(onDismiss = { showLicenses = false })
     }
 }
 

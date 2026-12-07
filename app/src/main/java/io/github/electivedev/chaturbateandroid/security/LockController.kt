@@ -1,5 +1,6 @@
 package io.github.electivedev.chaturbateandroid.security
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,7 +14,8 @@ import androidx.compose.runtime.setValue
  */
 class LockController(
     private val store: AppLockStore,
-    private val clock: () -> Long = System::currentTimeMillis,
+    // Monotonic: changing the device date and time must not skip a re-lock.
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
 
     /** True while the app must not show its content. */

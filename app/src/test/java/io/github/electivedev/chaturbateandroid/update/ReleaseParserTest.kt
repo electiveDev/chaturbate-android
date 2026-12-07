@@ -81,4 +81,25 @@ class ReleaseParserTest {
         val releases = ReleaseParser.parseList(withDraft)
         assertNull(ReleaseParser.bestUpdate(releases, SemVer(0, 1, 0), includePreReleases = true))
     }
+
+    @Test
+    fun parsePageRejectsNonArrayResponses() {
+        listOf("not json", "", "{}", "{\"message\":\"Not Found\"}").forEach { input ->
+            assertNull(input, ReleaseParser.parsePage(input))
+        }
+    }
+
+    @Test
+    fun parsePageCountsEntriesThatWereSkipped() {
+        val page = ReleaseParser.parsePage(json)!!
+        assertEquals(3, page.entries)
+        assertEquals(2, page.releases.size)
+    }
+
+    @Test
+    fun releaseWithoutHtmlUrlIsParsed() {
+        val page = ReleaseParser.parsePage("""[{"tag_name":"v1.0.0"}]""")!!
+        assertEquals(1, page.releases.size)
+        assertEquals("", page.releases[0].htmlUrl)
+    }
 }

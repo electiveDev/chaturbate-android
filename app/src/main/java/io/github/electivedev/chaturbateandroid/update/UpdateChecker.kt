@@ -2,17 +2,27 @@ package io.github.electivedev.chaturbateandroid.update
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CancellationException
 
 /** Performs the single network request the updater needs. */
 fun interface HttpFetcher {
     suspend fun get(url: String, headers: Map<String, String>): String
 }
 
+/** A non-2xx answer from the GitHub API, reduced to the status and its own `message`. */
+class UpdateHttpException(val status: Int, val serverMessage: String?) : IOException(
+    "HTTP " + status + (serverMessage?.let { ": " + it } ?: ""),
+)
+
 /** Default fetcher: plain HttpURLConnection, no third-party HTTP stack. */
 object UrlConnectionFetcher : HttpFetcher {
+
+    /** Upper bound for a server-provided message; response bodies are never echoed whole. */
+    private const val MAX_SERVER_MESSAGE = 200
 
     override suspend fun get(url: String, headers: Map<String, String>): String =
         withContext(Dispatchers.IO) {
@@ -28,13 +38,32 @@ object UrlConnectionFetcher : HttpFetcher {
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                 val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (status !in 200..299) {
-                    throw IOException("HTTP " + status + " for " + url)
+                    throw UpdateHttpException(status, apiMessage(body))
                 }
                 body
             } finally {
                 connection.disconnect()
             }
         }
+
+    /**
+     * Reads only the API's own `message` field from an error body, so an HTML
+     * page or an unbounded payload never reaches the user or the logs.
+     */
+    private fun apiMessage(body: String): String? {
+        if (body.isBlank()) return null
+        val message = runCatching { JSONObject(body).optString("message") }.getOrNull()
+        return sanitize(message)
+    }
+
+    private fun sanitize(raw: String?): String? {
+        val text = raw.orEmpty()
+            .replace(Regex("[\\p{Cntrl}]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (text.isEmpty()) return null
+        return if (text.length > MAX_SERVER_MESSAGE) text.take(MAX_SERVER_MESSAGE) + "..." else text
+    }
 }
 
 /** Outcome of an update check, ready to be shown in the UI. */
@@ -59,9 +88,12 @@ class UpdateChecker(
     suspend fun check(currentVersion: String): UpdateCheckResult {
         val current = SemVer.parse(currentVersion)
             ?: return UpdateCheckResult.Failed("Invalid current version: " + currentVersion)
+        if (!ReleaseUrls.isRepository(repository)) {
+            return UpdateCheckResult.Failed("Invalid repository name")
+        }
 
         val url = "https://api.github.com/repos/" + repository + "/releases?per_page=30"
-        val body = runCatching {
+        val body = try {
             fetcher.get(
                 url,
                 mapOf(
@@ -70,15 +102,25 @@ class UpdateChecker(
                     "User-Agent" to "chaturbate-android-updater",
                 ),
             )
-        }.getOrElse { error ->
-            return UpdateCheckResult.Failed(error.message ?: "Network error")
+        } catch (cancellation: CancellationException) {
+            // A closed screen or a lock must not look like a network failure.
+            throw cancellation
+        } catch (error: Exception) {
+            return UpdateCheckResult.Failed(error.message ?: error.javaClass.simpleName)
         }
 
-        val releases = ReleaseParser.parseList(body)
-        if (releases.isEmpty()) return UpdateCheckResult.UpToDate
+        val page = ReleaseParser.parsePage(body)
+            ?: return UpdateCheckResult.Failed("Unexpected response from GitHub")
+        if (page.entries > 0 && page.releases.isEmpty()) {
+            // A populated array without a single usable release is not "no update".
+            return UpdateCheckResult.Failed("Unexpected response from GitHub")
+        }
 
         // alpha/beta builds keep track of pre-releases, stable builds do not.
         val includePreReleases = current.preRelease.isNotEmpty()
+        val releases = page.releases.map { release ->
+            release.copy(htmlUrl = ReleaseUrls.resolve(repository, release.tag, release.htmlUrl))
+        }
         val update = ReleaseParser.bestUpdate(releases, current, includePreReleases)
             ?: return UpdateCheckResult.UpToDate
         return UpdateCheckResult.UpdateAvailable(update)

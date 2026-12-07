@@ -46,6 +46,18 @@ class LockTimingTest {
     }
 
     @Test
+    fun `a clock that moved backwards locks instead of skipping the wait`() {
+        assertTrue(
+            LockTiming.shouldLockOnReturn(
+                backgrounded,
+                backgrounded - 1,
+                AutoLockInterval.FIFTEEN_MINUTES,
+            ),
+        )
+        assertTrue(LockTiming.shouldLockOnReturn(backgrounded, 0L, AutoLockInterval.THIRTY_SECONDS))
+    }
+
+    @Test
     fun `a process that never went to the background is not locked by the interval`() {
         assertFalse(
             LockTiming.shouldLockOnReturn(null, 10_000L, AutoLockInterval.IMMEDIATELY),

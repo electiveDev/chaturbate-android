@@ -195,10 +195,15 @@ fun VerifyPinDialog(
     val wrongPin = stringResource(R.string.lock_wrong_pin)
     val pinLength = store.pinLength
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) { store.preload() }
+
+    // Deadline-based countdown: no timer at all unless a lockout is pending (R3).
+    LaunchedEffect(store.failures, store.lastFailureAt) {
         while (true) {
-            lockoutRemaining = store.remainingLockoutMs()
-            delay(1_000)
+            val remaining = store.remainingLockoutMs()
+            lockoutRemaining = remaining
+            if (remaining <= 0L) break
+            delay(minOf(remaining, 1_000L))
         }
     }
 

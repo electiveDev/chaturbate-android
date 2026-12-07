@@ -11,18 +11,26 @@ object LockoutPolicy {
 
     const val FREE_ATTEMPTS: Int = 4
 
-    fun delayFor(failures: Int): Long = when {
-        failures <= FREE_ATTEMPTS -> 0L
-        failures == 5 -> 30_000L
-        failures == 6 -> 60_000L
-        failures == 7 -> 300_000L
-        else -> 900_000L
-    }
+    /** Wait after the first failure beyond the free attempts. */
+    const val FIRST_DELAY_MS: Long = 30_000L
 
-    /** Milliseconds the user still has to wait, zero when an attempt is allowed. */
-    fun remainingMs(failures: Int, lastFailureAt: Long, now: Long): Long {
-        if (lastFailureAt <= 0L) return 0L
-        val unlockAt = lastFailureAt + delayFor(failures)
-        return (unlockAt - now).coerceAtLeast(0L)
+    /**
+     * Ceiling of the escalation. Long enough to stop guessing, short enough that
+     * the owner is never permanently locked out of their own device.
+     */
+    const val MAX_DELAY_MS: Long = 60L * 60L * 1000L
+
+    /** Number of doublings before the ceiling applies (30 s doubled 7 times is over 1 h). */
+    private const val MAX_DOUBLINGS: Int = 7
+
+    /**
+     * Wait before the next attempt may be made. The delay doubles with every
+     * failure and stops at [MAX_DELAY_MS]; the shift is clamped so a tampered or
+     * absurd counter cannot overflow or spin the CPU.
+     */
+    fun delayFor(failures: Int): Long {
+        if (failures <= FREE_ATTEMPTS) return 0L
+        val step = (failures - FREE_ATTEMPTS - 1).coerceIn(0, MAX_DOUBLINGS)
+        return (FIRST_DELAY_MS shl step).coerceAtMost(MAX_DELAY_MS)
     }
 }

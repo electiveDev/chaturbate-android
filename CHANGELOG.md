@@ -12,6 +12,96 @@ All notable changes to this project are documented here. The format follows
 - Download handling decision and tablet/foldable layout
 - Accessibility sweep (TalkBack labels, large font, high contrast)
 
+## [0.4.0-alpha] - 2026-12-07
+
+Release preparation for the first public distribution. No new browsing features:
+this cycle hardens what already existed.
+
+### Added
+
+- **Licences in the app.** "Licenses" in the About dialog and in Settings opens a
+  selectable dialog with the project's MIT licence and the third-party notices,
+  both read from assets packaged in the APK.
+- `THIRD-PARTY-NOTICES.md` with the Apache-2.0 text, per-dependency attribution
+  and the relevant upstream NOTICE content.
+- Debug builds only: launcher label "Chaturbate Unofficial (Debug)" and a DEBUG
+  badge on the icon, so a development build cannot be mistaken for a release.
+- Regression tests for the navigation policy, the lockout clock, permission
+  consent and dialog titles, updater behaviour and the packaged licence assets.
+
+### Changed
+
+- Auto-lock is measured with Android's monotonic elapsed time: changing the device
+  date or time can neither skip nor stretch a re-lock.
+- Changing the automatic-lock interval now asks for the PIN, like the other
+  security settings.
+- PIN throttling doubles from 30 seconds up to a one-hour ceiling instead of using
+  a fixed ladder; it is never permanent, survives restarts and cannot be shortened
+  by moving the wall clock.
+- Update checks: a failed automatic check sleeps for one hour while manual checks
+  stay available; a malformed API answer is a failure and an empty list is still
+  "up to date"; release links are validated against the configured repository and
+  fall back to the canonical tag page; HTTP errors show only GitHub's sanitised
+  `message` (200 characters at most).
+- Runtime permission requests: only camera and microphone are ever granted, each
+  WebView request is answered exactly once, and the dialog title names what was
+  asked for ("Allow camera?", "Allow microphone?", "Allow camera and
+  microphone?").
+- Updates are downloaded and installed in the browser by design; the app requests
+  no install permission and contains no downloader of its own.
+- Licensing documentation: `CONTRIBUTING.md` states inbound = outbound MIT
+  licensing without a CLA or DCO, and `assets/LOGO-LICENSE.md` records that the
+  logo was generated with OpenAI's ChatGPT Image Generation and limits CC BY 4.0
+  to the rights the maintainer actually holds.
+- Documentation: the leaving-the-app behaviour now states that Home ends the
+  process, while the recents overview stops playback and only ends the process on
+  Android versions that deliver `onUserLeaveHint` for it.
+
+### Fixed
+
+- The app no longer terminates when Android's runtime permission dialog opens.
+  Approval, denial and cancellation (Back) all keep the process alive, and Home
+  still ends it.
+- The permission dialog claimed camera and microphone even when only one of them
+  was requested.
+- Updater: a cancelled check (screen closed, app locked) is no longer reported as
+  a network failure.
+- Updater: a release without `html_url`, or with a URL outside the configured
+  repository, falls back to the canonical tag page instead of being dropped.
+
+### Security
+
+- **Fail-closed URL policy.** Navigation is parsed with `java.net.URI` and refused
+  whenever another parser could read the result differently: backslashes,
+  userinfo, whitespace and control characters, empty or bracketed hosts and
+  out-of-range ports are blocked; IDN and homograph hosts never match the
+  allowlist; ordinary `http` links are upgraded to `https`.
+- HTML5 fullscreen is closed and pending camera/microphone requests are denied the
+  moment the app locks, so nothing stays above the lock screen and no consent can
+  be granted while locked.
+- The PIN lockout is anchored to a monotonic clock plus a boot counter: after a
+  reboot the wait restarts once at the current boot instead of trusting the wall
+  clock, so a lockout can neither be skipped nor last forever.
+- Keystore work (encrypted verifier load, PIN hash and encryption, biometric
+  status) runs off the main thread; the verifier is cached per process and
+  invalidated when the key is deleted.
+- Release workflow: all actions pinned to full commit SHAs, `persist-credentials:
+  false`, minimal permissions, signing material written to `$RUNNER_TEMP` with
+  `600` permissions and always removed, and publishing fails closed unless the
+  certificate SHA-256, application ID, version and non-debuggable state match.
+- `.gitignore` covers the local development proxy configuration, local APK
+  artefacts and common secret material.
+
+### Verified on the emulator
+
+- First-time camera/microphone request: approval, system denial and cancellation;
+  the process survives every path and Home still ends it.
+- App lock: PIN creation, wrong-PIN feedback, unlock, 30-second auto-lock (8 s
+  stays open, 36 s locks), cold start shows the lock before any page content,
+  changing the interval and disabling the lock require the PIN.
+- Recents overview: playback stops, the process stays; documented as a platform
+  limitation because Android 17 does not deliver `onUserLeaveHint` for it.
+
 ## [0.3.1-alpha] - 2026-12-07
 
 Biometric setup failed on real hardware with "Biometric setup was not completed".
@@ -169,7 +259,8 @@ First internal alpha. Installable, signed APK for manual testing.
 - Downloads are not implemented
 - Battery and thermal behaviour are unmeasured on real hardware
 
-[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.3.1-alpha...HEAD
+[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.4.0-alpha...HEAD
+[0.4.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.4.0-alpha
 [0.3.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.3.1-alpha
 [0.3.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.3.0-alpha
 [0.2.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.2.1-alpha

@@ -9,6 +9,8 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.util.Base64
@@ -140,6 +142,13 @@ class BiometricUnlock(context: Context) {
 
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /**
+     * Same probe as [status], but off the main thread: it touches the
+     * BiometricManager binder, the Keystore and a cipher init, none of which
+     * belong in composition.
+     */
+    suspend fun statusAsync(): BiometricStatus = withContext(Dispatchers.IO) { status() }
 
     fun status(): BiometricStatus {
         val manager = BiometricManager.from(appContext)

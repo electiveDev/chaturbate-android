@@ -17,3 +17,23 @@ keystore.properties
 dist/
 release-notes.md
 .kotlin/
+
+# Local-only development proxy configuration (must never be published)
+/app/src/debug/AndroidManifest.xml
+/app/src/debug/java/io/github/electivedev/chaturbateandroid/DebugApplication.kt
+/app/src/debug/java/io/github/electivedev/chaturbateandroid/dev/
+/app/src/debug/res/values/dev_proxy.xml
+/app/src/androidTest/java/io/github/electivedev/chaturbateandroid/ProxyProbeTest.kt
+/app/src/androidTest/java/io/github/electivedev/chaturbateandroid/NoticeProbeTest.kt
+
+# Local release verification artifacts
+/chaturbate-android-*.apk
+/chaturbate-android-*.apk.sha256
+
+# Local secret material (never commit private values)
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug build only; v33 must be overridden too, otherwise the release icon wins
+     on Android 13+. The monochrome layer stays the release silhouette: themed icons
+     are drawn as a single-colour shape, so a coloured DEBUG badge cannot survive. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground_debug" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>

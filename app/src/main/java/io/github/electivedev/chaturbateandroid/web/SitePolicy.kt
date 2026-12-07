@@ -1,5 +1,7 @@
 package io.github.electivedev.chaturbateandroid.web
 
+import java.net.URI
+
 /**
  * The result of looking at a navigation request.
  *
@@ -20,6 +22,11 @@ sealed interface UrlDecision {
 
 /**
  * Central navigation policy. Pure logic so it can be unit tested without Android.
+ *
+ * URLs are parsed with [java.net.URI] and validated fail-closed: anything a
+ * second parser could read differently (backslashes, userinfo, whitespace,
+ * control characters, non-ASCII or empty hosts, impossible ports) is refused
+ * instead of being guessed at.
  */
 object SitePolicy {
 
@@ -32,28 +39,38 @@ object SitePolicy {
     /** Domains that may be rendered in-app. Subdomains are included. */
     val allowedDomains: List<String> = listOf("chaturbate.com")
 
+    private val allowedSchemes = setOf("http", "https")
+
     /**
      * Decide what to do with [rawUrl]. Relative or malformed URLs are blocked:
      * WebView always hands over absolute URLs, so a relative one means a broken caller.
      */
     fun decide(rawUrl: String?): UrlDecision {
-        if (rawUrl.isNullOrBlank()) return UrlDecision.Blocked
-        val trimmed = rawUrl.trim()
-        val schemeEnd = trimmed.indexOf("://")
-        if (schemeEnd <= 0) return UrlDecision.Blocked
+        val uri = parse(rawUrl) ?: return UrlDecision.Blocked
+        val trimmed = rawUrl.orEmpty().trim()
+        val scheme = uri.scheme.lowercase()
+        val host = uri.host.orEmpty().trimEnd('.').lowercase()
+        val port = uri.port
+        if (port != -1 && (port <= 0 || port > 65535)) return UrlDecision.Blocked
 
-        val scheme = trimmed.substring(0, schemeEnd).lowercase()
-        if (scheme != "http" && scheme != "https") return UrlDecision.Blocked
-
-        val host = hostOf(trimmed.substring(schemeEnd + 3)) ?: return UrlDecision.Blocked
-        if (!isAllowedHost(host)) return UrlDecision.External(trimmed)
+        if (!isAllowedHost(host)) {
+            // The system browser resolves the URL itself; it is not loaded here.
+            return UrlDecision.External(trimmed)
+        }
 
         // Never let the WebView talk cleartext; upgrade instead of failing.
         if (scheme == "http") {
-            return UrlDecision.Load("https" + trimmed.substring(schemeEnd))
+            return UrlDecision.Load("https" + trimmed.substring(4))
         }
         return UrlDecision.Load(trimmed)
     }
+
+    /**
+     * Host of an already validated HTTP(S) URL, or null when it cannot be
+     * trusted. Used for the page's camera/microphone origin check.
+     */
+    fun host(rawUrl: String?): String? =
+        parse(rawUrl)?.host?.trimEnd('.')?.lowercase()
 
     /** True for the site itself and any of its subdomains. */
     fun isAllowedHost(host: String?): Boolean {
@@ -64,24 +81,25 @@ object SitePolicy {
         }
     }
 
-    /** Extracts the host from a URL authority, tolerating userinfo, ports and IPv6 brackets. */
-    internal fun hostOf(authorityAndPath: String): String? {
-        var authority = authorityAndPath
-        val end = authority.indexOfFirst { it == '/' || it == '?' || it == '#' }
-        if (end >= 0) authority = authority.substring(0, end)
-        if (authority.isEmpty()) return null
+    /**
+     * Parses an absolute HTTP(S) URL and returns null unless every component is
+     * unambiguous for both this code and the WebView's own parser.
+     */
+    private fun parse(rawUrl: String?): URI? {
+        val trimmed = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        // A backslash is a path separator for WHATWG parsers but ordinary text for
+        // URI; whitespace and control characters have no place in an HTTP(S) URL.
+        if (trimmed.any { it == '\\' || it.isWhitespace() || it.isISOControl() }) return null
 
-        val at = authority.lastIndexOf('@')
-        if (at >= 0) authority = authority.substring(at + 1)
-
-        if (authority.startsWith("[")) {
-            val close = authority.indexOf(']')
-            if (close <= 0) return null
-            return authority.substring(1, close)
-        }
-
-        val colon = authority.indexOf(':')
-        if (colon >= 0) authority = authority.substring(0, colon)
-        return authority.ifEmpty { null }
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+        if (!uri.isAbsolute || uri.isOpaque) return null
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme !in allowedSchemes) return null
+        // "https://user:pw@chaturbate.com/" reads as userinfo here; pages never need it.
+        if (uri.rawUserInfo != null) return null
+        val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
+        // Bracket hosts (IPv6) never match the domain allowlist; refuse them early.
+        if (host.startsWith("[")) return null
+        return uri
     }
 }

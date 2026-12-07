@@ -43,7 +43,9 @@
 
 
     <!-- Page permissions -->
-    <string name="permission_title">Allow camera and microphone?</string>
+    <string name="permission_title_camera">Allow camera?</string>
+    <string name="permission_title_microphone">Allow microphone?</string>
+    <string name="permission_title_camera_microphone">Allow camera and microphone?</string>
     <string name="permission_message">%1$s wants to use: %2$s. The page can only use it while you allow it here.</string>
     <string name="permission_origin_fallback">The page</string>
     <string name="permission_resource_camera">camera</string>
@@ -158,6 +160,9 @@
     <string name="about_body">Unofficial, open-source client for Chaturbate, built with Android WebView. No analytics, no tracking, no advertising and no backend service. The app stores only local settings and the browser session of the site.</string>
     <string name="about_legal_body">An independent, unofficial third-party project, not affiliated with, endorsed by or authorised by Chaturbate or its operator. All trademarks belong to their owners. The site\u2019s terms of service and privacy policy apply to your use of the website. Adult content is only available in countries and to persons where it is legal.</string>
     <string name="about_close">Close</string>
+    <string name="about_licenses">Licenses</string>
+    <string name="about_licenses_title">Licenses and notices</string>
+    <string name="about_licenses_unavailable">The license texts are not available in this build.</string>
 
     <!-- Transient notices -->
     <string name="notice_blocked_link">Blocked an unsupported link</string>

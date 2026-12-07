@@ -171,6 +171,16 @@ class BrowserController(
     fun onLockStateChanged(locked: Boolean) {
         val view = webView ?: return
         if (locked) {
+            // Fullscreen video and permission prompts are separate windows above the
+            // lock screen. Close them first, so no page content stays visible and no
+            // consent is possible while locked.
+            if (LockTransition.shouldExitFullscreen(locked, state.isVideoFullscreen)) {
+                hideVideoFullscreen(notifyPage = true)
+            }
+            if (LockTransition.shouldDenyPermissionRequest(locked, state.permissionRequest != null)) {
+                state.permissionRequest?.deny()
+                state.permissionRequest = null
+            }
             view.evaluateJavascript(LockMedia.PAUSE_MEDIA, null)
             view.onPause()
             view.pauseTimers()
@@ -366,8 +376,13 @@ class BrowserController(
 
         override fun onPermissionRequest(request: PermissionRequest) {
             val origin = request.origin?.toString().orEmpty()
-            val host = SitePolicy.hostOf(origin.substringAfter("://", origin))
+            val host = SitePolicy.host(origin)
             if (host == null || !SitePolicy.isAllowedHost(host)) {
+                request.deny()
+                return
+            }
+            // Never prompt for a resource this app cannot hand over deliberately.
+            if (WebPermissionResources.approved(request.resources.toList()).isEmpty()) {
                 request.deny()
                 return
             }

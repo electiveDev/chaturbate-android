@@ -14,30 +14,27 @@ class LockoutPolicyTest {
     }
 
     @Test
-    fun `delays grow with every further failure`() {
-        val delays = (5..9).map(LockoutPolicy::delayFor)
+    fun `the delay doubles with every further failure`() {
+        val delays = (5..12).map(LockoutPolicy::delayFor)
 
-        assertEquals(30_000L, delays[0])
-        assertEquals(60_000L, delays[1])
-        assertEquals(300_000L, delays[2])
-        assertEquals(900_000L, delays[3])
-        assertEquals(900_000L, delays[4])
+        assertEquals(
+            listOf(30_000L, 60_000L, 120_000L, 240_000L, 480_000L, 960_000L, 1_920_000L, 3_600_000L),
+            delays,
+        )
         assertTrue(delays.zipWithNext().all { (a, b) -> b >= a })
     }
 
     @Test
-    fun `remaining time counts down and never goes negative`() {
-        val now = 1_000_000L
-
-        assertEquals(30_000L, LockoutPolicy.remainingMs(5, now, now))
-        assertEquals(15_000L, LockoutPolicy.remainingMs(5, now, now + 15_000))
-        assertEquals(0L, LockoutPolicy.remainingMs(5, now, now + 30_001))
-        assertEquals(0L, LockoutPolicy.remainingMs(9, now, now + 900_000))
+    fun `escalation stops at one hour and never becomes permanent`() {
+        assertEquals(LockoutPolicy.MAX_DELAY_MS, LockoutPolicy.delayFor(13))
+        assertEquals(LockoutPolicy.MAX_DELAY_MS, LockoutPolicy.delayFor(500))
+        assertEquals(LockoutPolicy.MAX_DELAY_MS, LockoutPolicy.delayFor(Int.MAX_VALUE))
+        assertEquals(3_600_000L, LockoutPolicy.MAX_DELAY_MS)
     }
 
     @Test
-    fun `no stored failure means no wait`() {
-        assertEquals(0L, LockoutPolicy.remainingMs(0, 0L, 1L))
-        assertEquals(0L, LockoutPolicy.remainingMs(8, 0L, 1L))
+    fun `extreme counters cannot overflow`() {
+        assertEquals(0L, LockoutPolicy.delayFor(Int.MIN_VALUE))
+        assertEquals(LockoutPolicy.MAX_DELAY_MS, LockoutPolicy.delayFor(Int.MAX_VALUE))
     }
 }

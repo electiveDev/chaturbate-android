@@ -32,6 +32,7 @@ import io.github.electivedev.chaturbateandroid.ui.security.LockScreen
 import io.github.electivedev.chaturbateandroid.update.ReleaseInfo
 import io.github.electivedev.chaturbateandroid.update.UpdateCheckResult
 import io.github.electivedev.chaturbateandroid.update.UpdateChecker
+import io.github.electivedev.chaturbateandroid.update.UpdatePolicy
 import io.github.electivedev.chaturbateandroid.util.Links
 import io.github.electivedev.chaturbateandroid.web.BrowserController
 import kotlinx.coroutines.launch
@@ -54,6 +55,7 @@ fun AppRoot(
     lockController: LockController,
     biometric: BiometricUnlock,
     onResetProtectedData: () -> Unit,
+    onRuntimePermissionRequestChanged: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -88,17 +90,21 @@ fun AppRoot(
     LaunchedEffect(lockController.locked) {
         if (lockController.locked) return@LaunchedEffect
         if (!settings.checkForUpdatesOnStart) return@LaunchedEffect
-        if (!isUpdateCheckDue(settings.lastUpdateCheck)) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        if (!UpdatePolicy.isCheckDue(settings.lastUpdateCheck, settings.updateRetryAt, now)) {
+            return@LaunchedEffect
+        }
         when (val result = UpdateChecker(BuildConfig.GITHUB_REPO).check(BuildConfig.VERSION_NAME)) {
             is UpdateCheckResult.UpdateAvailable -> {
-                settings.markUpdateChecked(System.currentTimeMillis())
+                settings.recordUpdateSuccess(now)
                 if (result.release.tag != settings.skippedUpdateVersion) {
                     pendingUpdate = result.release
                 }
             }
 
-            UpdateCheckResult.UpToDate -> settings.markUpdateChecked(System.currentTimeMillis())
-            is UpdateCheckResult.Failed -> Unit // a silent background check must not nag
+            UpdateCheckResult.UpToDate -> settings.recordUpdateSuccess(now)
+            // Silent in the background, but the failure starts a one-hour cool-down.
+            is UpdateCheckResult.Failed -> settings.recordUpdateFailure(now)
         }
     }
 
@@ -142,10 +148,12 @@ fun AppRoot(
                     } else {
                         BrowserScreen(
                             controller = controller,
+                            locked = lockController.locked,
                             snackbarHostState = snackbarHostState,
                             onOpenSettings = { showSettings = true },
                             onOpenAbout = { showAbout = true },
                             onClearData = { showClearData = true },
+                            onRuntimePermissionRequestChanged = onRuntimePermissionRequestChanged,
                         )
                     }
                 }
@@ -206,8 +214,3 @@ fun AppRoot(
 
     BackHandler(enabled = showSettings && !lockController.locked) { showSettings = false }
 }
-
-internal fun isUpdateCheckDue(lastCheck: Long, now: Long = System.currentTimeMillis()): Boolean =
-    lastCheck <= 0L || now - lastCheck > UPDATE_CHECK_INTERVAL_MS
-
-private const val UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L

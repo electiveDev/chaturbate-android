@@ -31,6 +31,7 @@ object AppLock {
             instance?.let { return it }
             val app = context.applicationContext
             val store = AppLockStore(app)
+            store.reconcileLockoutClock()
             storeRef = store
             biometricRef = BiometricUnlock(app)
             return LockController(store).also { controller ->

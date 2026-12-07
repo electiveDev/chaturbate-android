@@ -1,6 +1,6 @@
 # Testing
 
-## Environment used for 0.3.1-alpha
+## Environment used for 0.4.0-alpha
 
 | Item | Value |
 |---|---|
@@ -15,11 +15,17 @@ The emulator is not a substitute for a phone: no real camera, no sustained therm
 ## Automated results
 
 ```text
-:app:testDebugUnitTest          59 tests, 0 failures
-:app:lintDebug                  BUILD SUCCESSFUL (0 errors)
-:app:lintRelease                BUILD SUCCESSFUL (0 errors)
-:app:connectedDebugAndroidTest  27 tests, 0 failures
+:app:testDebugUnitTest          124 tests, 0 failures
+:app:lintRelease                BUILD SUCCESSFUL (0 errors, 16 warnings)
+:app:assembleRelease            BUILD SUCCESSFUL (R8 + resource shrinking)
+:app:connectedDebugAndroidTest  29 tests, 0 failures
 ```
+
+New in 0.4.0-alpha: regression tests for the fail-closed URL policy (backslashes,
+userinfo, IDN, malformed authorities), the monotonic PIN lockout across restarts and
+reboots, permission consent while locked, the three permission dialog titles, the
+updater's cancellation, cool-down, release-URL and HTTP-error handling, and the
+packaged license assets.
 
 Instrumentation tests:
 
@@ -32,6 +38,7 @@ Instrumentation tests:
 | `LockControllerTest` | Cold start locks, unlock allows content, "immediately" locks on background, a 30 s interval locks only after the wait, rotation keeps the lock, disabling clears it |
 | `LockMediaPauseTest` | A playing H.264 fixture is paused by the exact script the app runs when it locks |
 | `BiometricKeyStoreTest` | The lock's keystore key contract: the keystore supplies a fresh 12-byte IV per encryption, a caller-provided IV is rejected with `InvalidAlgorithmParameterException`, a decrypt cipher initialises with the stored IV, and using the key without a fresh authentication fails |
+| `PermissionDialogStringsTest` | The exact permission titles: "Allow camera?", "Allow microphone?", "Allow camera and microphone?" |
 
 Unit tests additionally cover `BiometricDiagnostics` (single-line, length-capped,
 secret-free exception descriptions and `BiometricPrompt` error-code names) next to

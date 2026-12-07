@@ -21,6 +21,8 @@ This list is deliberately blunt. If something is not verified, it says so.
 - Release APK installation, launch and site load (production configuration)
 - App lock: PIN creation, confirmation, change and removal, wrong-PIN feedback, persistent rate limiting, automatic locking, cold start, rotation, background return, forgotten-PIN reset
 - Recent-apps thumbnail hidden while the lock is enabled
+- Runtime camera/microphone dialog: approval, system denial and cancellation (Back) all keep the process alive; Home still ends it
+- Leaving through Home ends the process; opening the recents overview stops playback but does not end it, because Android 17 does not deliver `onUserLeaveHint` for the overview
 
 ## Not verified — needs a physical device and an account
 
@@ -31,7 +33,8 @@ This list is deliberately blunt. If something is not verified, it says so.
 - **Broadcaster camera/microphone flow** — the permission bridge exists and is unit-visible, but the site flow is untested
 - **Predictive back animation** with gestural navigation
 - **Battery and thermal behaviour** under sustained playback
-- **Update check** against a real published release (logic is unit-tested with fixtures)
+- **Update check** against a real published release (logic is unit-tested with fixtures);
+  downloading and installing an update happens in the browser, not in the app
 - **Biometric unlock** with a real fingerprint or face: enrolment, unlock, cold start and the PIN fallback work on an emulator with a simulated fingerprint, but a real sensor, vendor biometric UI and a second enrolled finger are still untested
 - **Enrolment-change invalidation on hardware**: enrolling another fingerprint is expected to invalidate the keystore key (`setInvalidatedByBiometricEnrollment(true)`), which makes the app fall back to the PIN; the emulator refused a second enrolment, so this path is unverified
 - **Video paused by the lock** on the live site; the mechanism is proven with a local H.264/AAC fixture

@@ -32,6 +32,9 @@ class MainActivity : FragmentActivity() {
     /** Set while an external browser/app is opened, so that is not treated as leaving. */
     private var externalActivityStarted = false
 
+    /** Set while Android's runtime-permission controller is in front of the app. */
+    private var runtimePermissionRequestInFlight = false
+
     /** Set when the user leaves with Home/Recents: the task and process end. */
     private var quitRequested = false
 
@@ -69,6 +72,9 @@ class MainActivity : FragmentActivity() {
                     lockController = lockController,
                     biometric = biometric,
                     onResetProtectedData = ::resetProtectedData,
+                    onRuntimePermissionRequestChanged = { inFlight ->
+                        runtimePermissionRequestInFlight = inFlight
+                    },
                 )
             }
         }
@@ -114,8 +120,16 @@ class MainActivity : FragmentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // Home or Recents: stop playback and remove the task instead of keeping
-        // the page (or a small window) alive in the background.
-        if (externalActivityStarted || isFinishing) return
+        // the page (or a small window) alive in the background. The permission
+        // controller is a system activity and must not trigger this path.
+        if (!ActivityLeavePolicy.shouldQuitOnUserLeaveHint(
+                externalActivityStarted = externalActivityStarted,
+                isFinishing = isFinishing,
+                runtimePermissionRequestInFlight = runtimePermissionRequestInFlight,
+            )
+        ) {
+            return
+        }
         quitRequested = true
         finishAndRemoveTask()
     }

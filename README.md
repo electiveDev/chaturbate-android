@@ -33,13 +33,13 @@ A deliberately small, maintained browser shell for one site:
 | Chat | Runs in the page; WebSocket transport |
 | Video fullscreen | The site's own HTML5 fullscreen through `WebChromeClient`, with its controls and orientation |
 | Rotation | Handled in place; the page is not reloaded |
-| Leaving the app | Home/Recents stop playback, remove the task and end the process; no background or small-window playback |
+| Leaving the app | Home stops playback, removes the task and ends the process; the recents overview also stops playback but only ends the process on Android versions that deliver `onUserLeaveHint` for it; no background or small-window playback |
 | Back | Predictive back enabled; video fullscreen then WebView history take priority |
 | Display | Edge-to-edge, dark/light/system theme, own Material 3 palette |
 | Errors | Classified connection, timeout, TLS and HTTP failures with retry |
 | Privacy | One-tap deletion of cookies, cache, DOM storage and form data |
 | App lock | Optional PIN (4-8 digits) or biometrics with PIN fallback, automatic locking and hidden recent-apps thumbnail |
-| Updates | Optional check against GitHub releases with semantic-version comparison |
+| Updates | Optional check against GitHub releases with semantic-version comparison; download and install happen in the browser |
 
 ## Requirements
 
@@ -131,6 +131,7 @@ The site's own terms and the distribution implications are summarised in [docs/L
 - [x] 0.2.1-alpha: logo across app and repository
 - [x] 0.3.0-alpha: app lock with PIN and biometrics, automatic locking, privacy hardening, native fullscreen only
 - [x] 0.3.1-alpha: biometric enrolment fix, debug-only biometric diagnostics, keystore regression tests
+- [x] 0.4.0-alpha: fail-closed navigation policy, monotonic lock timing, updater reliability, runtime-permission fixes, licensing and release-workflow hardening
 - [ ] 0.4.0: physical-device verification of login, playback, chat and biometrics; accessibility pass
 - [ ] 0.5.0: download handling decision, tablet/foldable layout
 - [ ] 0.9.0: release candidate with signed reproducible builds and a documented test matrix
@@ -142,10 +143,11 @@ Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## Brand assets
 
-The project logo was generated specifically for this project. It is not an official
-Chaturbate brand asset and is not affiliated with, endorsed by, or connected to the site
-operator. The original file is kept at `assets/logo.png`; its separate licence and the
-clearance caveats are documented in [assets/LOGO-LICENSE.md](assets/LOGO-LICENSE.md).
+The project logo was generated specifically for this project with OpenAI's ChatGPT Image
+Generation. It is not an official Chaturbate brand asset and is not affiliated with,
+endorsed by, or connected to the site operator. The original file is kept at
+`assets/logo.png`; its separate licence, the scope of the rights held and the clearance
+caveats are documented in [assets/LOGO-LICENSE.md](assets/LOGO-LICENSE.md).
 
 The adaptive, round and monochrome launcher icons, the splash artwork and the mark in the
 About dialog are all derived from it by `scripts/generate-icons.py` (Python 3 + Pillow).
@@ -153,4 +155,4 @@ Re-run that script after replacing the source file; the original is never modifi
 
 ## License
 
-The source code is MIT licensed — see [LICENSE](LICENSE). The project logo is licensed separately under CC BY 4.0; see [assets/LOGO-LICENSE.md](assets/LOGO-LICENSE.md). Neither licence covers the website, its content or its trademarks.
+The source code is MIT licensed — see [LICENSE](LICENSE). The project logo is licensed separately under CC BY 4.0; see [assets/LOGO-LICENSE.md](assets/LOGO-LICENSE.md). Third-party components distributed in the app are Apache-2.0 licensed; their licence text and attribution are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Neither licence covers the website, its content or its trademarks.

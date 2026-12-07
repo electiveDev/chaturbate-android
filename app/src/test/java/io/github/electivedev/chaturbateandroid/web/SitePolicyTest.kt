@@ -1,6 +1,7 @@
 package io.github.electivedev.chaturbateandroid.web
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,14 +83,90 @@ class SitePolicyTest {
     }
 
     @Test
-    fun userInfoAndPortsDoNotConfuseTheHostCheck() {
+    fun portsAreKeptAndOutOfRangePortsAreBlocked() {
         assertEquals(
-            UrlDecision.Load("https://user:pw@chaturbate.com:443/rooms/x"),
-            SitePolicy.decide("https://user:pw@chaturbate.com:443/rooms/x"),
+            UrlDecision.Load("https://chaturbate.com:443/rooms/x"),
+            SitePolicy.decide("https://chaturbate.com:443/rooms/x"),
         )
-        assertTrue(
-            SitePolicy.decide("https://chaturbate.com@evil.example/") is UrlDecision.External,
+        assertEquals(
+            UrlDecision.External("https://example.org:8443/article"),
+            SitePolicy.decide("https://example.org:8443/article"),
         )
+        listOf(
+            "https://chaturbate.com:0/",
+            "https://chaturbate.com:65536/",
+            "https://chaturbate.com:70000/",
+            "https://chaturbate.com:notaport/",
+        ).forEach { url -> assertEquals(url, UrlDecision.Blocked, SitePolicy.decide(url)) }
+    }
+
+    @Test
+    fun userInfoIsRejectedInsteadOfGuessedAt() {
+        listOf(
+            "https://user:pw@chaturbate.com:443/rooms/x",
+            "https://chaturbate.com@evil.example/",
+            "https://chaturbate.com:443@chaturbate.com/",
+        ).forEach { url -> assertEquals(url, UrlDecision.Blocked, SitePolicy.decide(url)) }
+    }
+
+    @Test
+    fun backslashesAreRefusedBecauseBrowsersReadThemAsSeparators() {
+        listOf(
+            "https://evil.example\\@chaturbate.com/",
+            "https://evil.example\\.chaturbate.com/",
+            "https://chaturbate.com\\evil.example/",
+            "https:\\chaturbate.com/",
+        ).forEach { url -> assertEquals(url, UrlDecision.Blocked, SitePolicy.decide(url)) }
+    }
+
+    @Test
+    fun idnAndHomographHostsAreNeverTreatedAsTheSite() {
+        listOf(
+            "https://chaturbаte.com/",
+            "https://bücher.example/",
+            "https://xn--chaturbate-9db.com/",
+        ).forEach { url ->
+            assertFalse(url, SitePolicy.decide(url) is UrlDecision.Load)
+        }
+        assertEquals(
+            UrlDecision.External("https://xn--bcher-kva.example/"),
+            SitePolicy.decide("https://xn--bcher-kva.example/"),
+        )
+    }
+
+    @Test
+    fun ambiguousOrMalformedAuthoritiesAreBlocked() {
+        listOf(
+            "https:///path",
+            "https://:443/",
+            "https://%63haturbate.com/",
+            "https://chaturbate.com/%zz",
+            "https://chaturbate.com/a b",
+            "https://chaturbate.com\\n/",
+        ).forEach { url -> assertEquals(url, UrlDecision.Blocked, SitePolicy.decide(url)) }
+    }
+
+    @Test
+    fun uppercaseSchemeAndTrailingDotStillLoad() {
+        assertEquals(
+            UrlDecision.Load("HTTPS://CHATURBATE.COM/rooms/x"),
+            SitePolicy.decide("HTTPS://CHATURBATE.COM/rooms/x"),
+        )
+        assertEquals(
+            UrlDecision.Load("https://chaturbate.com./rooms/x"),
+            SitePolicy.decide("https://chaturbate.com./rooms/x"),
+        )
+    }
+
+    @Test
+    fun hostExtractionForThePermissionOrigin() {
+        assertEquals("chaturbate.com", SitePolicy.host("https://chaturbate.com"))
+        assertEquals("de.chaturbate.com", SitePolicy.host("https://DE.chaturbate.com/path"))
+        assertEquals("evil.example", SitePolicy.host("https://evil.example/"))
+        assertNull(SitePolicy.host("https://user@chaturbate.com"))
+        assertNull(SitePolicy.host("javascript:alert(1)"))
+        assertNull(SitePolicy.host("not a url"))
+        assertNull(SitePolicy.host(null))
     }
 
     @Test

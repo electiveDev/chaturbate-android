@@ -82,24 +82,53 @@ class AppLockStoreTest {
     @Test
     fun failureCounterSurvivesANewInstance() = runBlocking {
         store.setPin("4821")
-        repeat(5) { store.recordFailure(now = 1_000L) }
+        repeat(5) { store.recordFailure(now = 1_000L, elapsedNow = 1_000L, bootNow = 1) }
 
         val reopened = AppLockStore(context, PREFS)
 
         assertEquals(5, reopened.failures)
-        assertEquals(30_000L, reopened.remainingLockoutMs(now = 1_000L))
+        assertEquals(
+            30_000L,
+            reopened.remainingLockoutMs(now = 1_000L, elapsedNow = 1_000L, bootNow = 1),
+        )
+    }
+
+    @Test
+    fun rebootRestartsWithAFullWaitInsteadOfTrustingTheWallClock() = runBlocking {
+        store.setPin("4821")
+        repeat(5) {
+            store.recordFailure(now = 1_000L, elapsedNow = 5_000L, bootNow = 1)
+        }
+        val reopened = AppLockStore(context, PREFS)
+
+        // A day later, new boot: the wall clock must not shorten the lockout.
+        assertEquals(
+            30_000L,
+            reopened.remainingLockoutMs(now = 86_401_000L, elapsedNow = 1_000L, bootNow = 2),
+        )
+
+        reopened.reconcileLockoutClock(now = 86_401_000L, elapsedNow = 1_000L, bootNow = 2)
+        assertEquals(
+            30_000L,
+            reopened.remainingLockoutMs(now = 86_401_000L, elapsedNow = 1_000L, bootNow = 2),
+        )
+        // From the re-anchor on, the wait ends monotonically like within any boot.
+        assertEquals(
+            20_000L,
+            reopened.remainingLockoutMs(now = 86_401_000L, elapsedNow = 11_000L, bootNow = 2),
+        )
     }
 
     @Test
     fun successResetsTheFailureCounter() = runBlocking {
         store.setPin("4821")
-        repeat(6) { store.recordFailure(now = 1_000L) }
+        repeat(6) { store.recordFailure(now = 1_000L, elapsedNow = 1_000L, bootNow = 1) }
 
         store.verifyPin("4821")
         store.resetFailures()
 
         assertEquals(0, store.failures)
-        assertEquals(0L, store.remainingLockoutMs(now = 1_000L))
+        assertEquals(0L, store.remainingLockoutMs(now = 1_000L, elapsedNow = 1_000L, bootNow = 1))
     }
 
     @Test

@@ -63,7 +63,10 @@ fun SecuritySettingsSection(
     val notEnrolledMessage = stringResource(R.string.settings_biometric_not_enrolled)
     val unavailableMessage = stringResource(R.string.settings_biometric_unavailable)
 
-    val biometricStatus = biometric.status()
+    var biometricStatus by remember { mutableStateOf(BiometricStatus.UNAVAILABLE) }
+
+    LaunchedEffect(Unit) { store.preload() }
+    LaunchedEffect(Unit) { biometricStatus = biometric.statusAsync() }
     val biometricAvailable = biometricStatus == BiometricStatus.READY ||
         biometricStatus == BiometricStatus.NEEDS_SETUP
 
@@ -119,7 +122,15 @@ fun SecuritySettingsSection(
         SectionRow(
             title = stringResource(R.string.settings_auto_lock),
             summary = stringResource(autoLockLabel(store.autoLock)),
-            onClick = { step = SecurityStep.AutoLock },
+            // The interval decides how long the session stays open, so it is a
+            // security setting like its siblings and asks for the PIN first.
+            onClick = {
+                step = if (autoLockRequiresVerification(store.hasPin)) {
+                    SecurityStep.Verify(AfterVerify.SET_AUTO_LOCK)
+                } else {
+                    SecurityStep.AutoLock
+                }
+            },
         )
         if (store.hasPin) {
             SectionRow(
@@ -274,6 +285,7 @@ fun SecuritySettingsSection(
                     }
 
                     AfterVerify.ENABLE_BIOMETRIC -> step = SecurityStep.EnrollBiometric
+                    AfterVerify.SET_AUTO_LOCK -> step = SecurityStep.AutoLock
                 }
             },
             onDismiss = { step = null },
@@ -289,7 +301,13 @@ private sealed interface SecurityStep {
     data class Verify(val after: AfterVerify) : SecurityStep
 }
 
-private enum class AfterVerify { DISABLE, ENABLE_PIN, ENABLE_BIOMETRIC, CHANGE_PIN }
+private enum class AfterVerify { DISABLE, ENABLE_PIN, ENABLE_BIOMETRIC, CHANGE_PIN, SET_AUTO_LOCK }
+
+/**
+ * The auto-lock interval is only unprotected while no PIN exists (a lock that was
+ * enabled without one cannot happen through the UI, but must not dead-end).
+ */
+internal fun autoLockRequiresVerification(hasPin: Boolean): Boolean = hasPin
 
 @Composable
 private fun SectionRow(

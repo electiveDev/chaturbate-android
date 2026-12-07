@@ -60,15 +60,18 @@ import io.github.electivedev.chaturbateandroid.util.NetworkMonitor
 import io.github.electivedev.chaturbateandroid.web.BrowserController
 import io.github.electivedev.chaturbateandroid.web.LoadError
 import io.github.electivedev.chaturbateandroid.web.LoadErrorKind
+import io.github.electivedev.chaturbateandroid.web.PermissionConsent
 import io.github.electivedev.chaturbateandroid.web.WebPermissionRequest
 
 @Composable
 fun BrowserScreen(
     controller: BrowserController,
+    locked: Boolean,
     snackbarHostState: SnackbarHostState,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     onClearData: () -> Unit,
+    onRuntimePermissionRequestChanged: (Boolean) -> Unit,
 ) {
     val state = controller.state
     val context = LocalContext.current
@@ -77,12 +80,22 @@ fun BrowserScreen(
 
     var awaitingRuntimePermissions by remember { mutableStateOf<WebPermissionRequest?>(null) }
 
+    DisposableEffect(Unit) {
+        onDispose { onRuntimePermissionRequestChanged(false) }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
+        onRuntimePermissionRequestChanged(false)
         val request = awaitingRuntimePermissions
         awaitingRuntimePermissions = null
         if (request == null) return@rememberLauncherForActivityResult
+        if (!PermissionConsent.isAllowed(request.approvedResources.isNotEmpty(), locked)) {
+            // The app locked while the system dialog was open: grant nothing.
+            request.deny()
+            return@rememberLauncherForActivityResult
+        }
         if (grants.isNotEmpty() && grants.values.all { granted -> granted }) {
             request.grant()
         } else {
@@ -189,20 +202,33 @@ fun BrowserScreen(
     }
 
     val pendingPermission = state.permissionRequest
-    if (pendingPermission != null) {
+    if (pendingPermission != null &&
+        PermissionConsent.isAllowed(pendingPermission.approvedResources.isNotEmpty(), locked)
+    ) {
         PagePermissionDialog(
             request = pendingPermission,
             onAllow = {
                 state.permissionRequest = null
+                val allowed = PermissionConsent.isAllowed(
+                    pendingPermission.approvedResources.isNotEmpty(),
+                    locked,
+                )
                 val needed = buildList {
                     if (pendingPermission.wantsCamera) add(Manifest.permission.CAMERA)
                     if (pendingPermission.wantsMicrophone) add(Manifest.permission.RECORD_AUDIO)
                 }
-                if (needed.isEmpty()) {
-                    pendingPermission.grant()
+                if (!allowed || needed.isEmpty()) {
+                    pendingPermission.deny()
                 } else {
                     awaitingRuntimePermissions = pendingPermission
-                    permissionLauncher.launch(needed.toTypedArray())
+                    onRuntimePermissionRequestChanged(true)
+                    try {
+                        permissionLauncher.launch(needed.toTypedArray())
+                    } catch (_: RuntimeException) {
+                        awaitingRuntimePermissions = null
+                        onRuntimePermissionRequestChanged(false)
+                        pendingPermission.deny()
+                    }
                 }
             },
             onDeny = {

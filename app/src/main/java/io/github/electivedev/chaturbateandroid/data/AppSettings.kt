@@ -3,9 +3,11 @@ package io.github.electivedev.chaturbateandroid.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import io.github.electivedev.chaturbateandroid.update.UpdatePolicy
 import io.github.electivedev.chaturbateandroid.web.StartPage
 
 /** How the app chrome follows the system theme. */
@@ -37,6 +39,10 @@ class AppSettings(context: Context) {
     var lastUpdateCheck: Long by mutableStateOf(prefs.getLong(KEY_LAST_CHECK, 0L))
         private set
 
+    /** Timestamp before which no automatic check runs again; 0 after a success. */
+    var updateRetryAt: Long by mutableLongStateOf(prefs.getLong(KEY_UPDATE_RETRY, 0L))
+        private set
+
     var skippedUpdateVersion: String? by mutableStateOf(prefs.getString(KEY_SKIPPED_VERSION, null))
         private set
 
@@ -60,9 +66,21 @@ class AppSettings(context: Context) {
         prefs.edit { putBoolean(KEY_DISCLAIMER, true) }
     }
 
-    fun markUpdateChecked(timestamp: Long) {
+    /** A successful check; it clears the cool-down and starts the 24 h interval. */
+    fun recordUpdateSuccess(timestamp: Long) {
         lastUpdateCheck = timestamp
-        prefs.edit { putLong(KEY_LAST_CHECK, timestamp) }
+        updateRetryAt = 0L
+        prefs.edit {
+            putLong(KEY_LAST_CHECK, timestamp)
+            putLong(KEY_UPDATE_RETRY, 0L)
+        }
+    }
+
+    /** A failed automatic check; retried no earlier than one hour later. */
+    fun recordUpdateFailure(timestamp: Long) {
+        val retryAt = timestamp + UpdatePolicy.FAILURE_RETRY_MS
+        updateRetryAt = retryAt
+        prefs.edit { putLong(KEY_UPDATE_RETRY, retryAt) }
     }
 
     fun skipUpdate(version: String) {
@@ -78,6 +96,7 @@ class AppSettings(context: Context) {
         checkForUpdatesOnStart = true
         disclaimerAccepted = false
         lastUpdateCheck = 0L
+        updateRetryAt = 0L
         skippedUpdateVersion = null
     }
 
@@ -97,6 +116,7 @@ class AppSettings(context: Context) {
         const val KEY_START_PAGE = "start_page"
         const val KEY_UPDATES = "update_check"
         const val KEY_LAST_CHECK = "last_update_check"
+        const val KEY_UPDATE_RETRY = "update_retry_at"
         const val KEY_SKIPPED_VERSION = "skipped_update_version"
         const val KEY_DISCLAIMER = "disclaimer_accepted"
     }

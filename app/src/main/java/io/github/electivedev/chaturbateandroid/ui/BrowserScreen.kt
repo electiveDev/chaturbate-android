@@ -1,7 +1,6 @@
 package io.github.electivedev.chaturbateandroid.ui
 
 import android.Manifest
-import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,11 +18,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
@@ -47,21 +44,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import io.github.electivedev.chaturbateandroid.R
 import io.github.electivedev.chaturbateandroid.ui.components.PagePermissionDialog
 import io.github.electivedev.chaturbateandroid.util.NetworkMonitor
@@ -80,10 +72,7 @@ fun BrowserScreen(
 ) {
     val state = controller.state
     val context = LocalContext.current
-    val view = LocalView.current
-    val activity = context as? Activity
 
-    var immersive by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
 
     var awaitingRuntimePermissions by remember { mutableStateOf<WebPermissionRequest?>(null) }
@@ -112,30 +101,11 @@ fun BrowserScreen(
         onDispose { networkMonitor.stop() }
     }
 
-    // System bars follow the in-app fullscreen mode; the video host manages its own.
-    DisposableEffect(immersive, state.isVideoFullscreen) {
-        if (activity != null && !state.isVideoFullscreen) {
-            val insetsController = WindowCompat.getInsetsController(activity.window, view)
-            if (immersive) {
-                insetsController.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                insetsController.hide(WindowInsetsCompat.Type.systemBars())
-            } else {
-                insetsController.show(WindowInsetsCompat.Type.systemBars())
-            }
-        }
-        onDispose { }
+    BackHandler(enabled = state.canGoBack || state.isVideoFullscreen) {
+        if (state.isVideoFullscreen) controller.exitVideoFullscreen() else controller.goBack()
     }
 
-    BackHandler(enabled = state.canGoBack || immersive || state.isVideoFullscreen) {
-        when {
-            state.isVideoFullscreen -> controller.exitVideoFullscreen()
-            immersive -> immersive = false
-            else -> controller.goBack()
-        }
-    }
-
-    val chromeVisible = !immersive && !state.isVideoFullscreen
+    val chromeVisible = !state.isVideoFullscreen
     val webViewBackground = MaterialTheme.colorScheme.background.toArgb()
 
     Column(
@@ -155,7 +125,6 @@ fun BrowserScreen(
                 onMenuOpenChange = { menuOpen = it },
                 onBack = { controller.goBack() },
                 onReload = { controller.reload() },
-                onToggleImmersive = { immersive = !immersive },
                 onOpenSettings = onOpenSettings,
                 onOpenAbout = onOpenAbout,
                 onClearData = onClearData,
@@ -216,23 +185,6 @@ fun BrowserScreen(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
             )
 
-            if (immersive && !state.isVideoFullscreen) {
-                IconButton(
-                    onClick = { immersive = false },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                            shape = CircleShape,
-                        ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.action_exit_fullscreen),
-                    )
-                }
-            }
         }
     }
 
@@ -270,7 +222,6 @@ private fun BrowserTopBar(
     onMenuOpenChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     onReload: () -> Unit,
-    onToggleImmersive: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     onClearData: () -> Unit,
@@ -307,13 +258,6 @@ private fun BrowserTopBar(
                 )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuOpenChange(false) }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_fullscreen)) },
-                    onClick = {
-                        onMenuOpenChange(false)
-                        onToggleImmersive()
-                    },
-                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.action_clear_data)) },
                     onClick = {

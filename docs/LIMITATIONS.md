@@ -48,6 +48,21 @@ This list is deliberately blunt. If something is not verified, it says so.
 - **Killing the process clears the lock state**, which is exactly why every cold start asks for authentication again. A remembered unlock only lives as long as the process.
 - **The forgotten-PIN reset cannot remove the WebView's service workers or IndexedDB** on Android 13 and older; those are owned by the engine profile. It removes cookies, DOM storage, form data, cache and every app preference.
 
+## Security tooling constraints
+
+- **CodeQL code scanning is currently unavailable.** The workflow is kept in the
+  repository but disabled at the GitHub level (`disabled_manually`). The pinned
+  CodeQL action bundles CLI 2.27.6, whose Kotlin extractor supports Kotlin
+  versions below 2.4.30; this project builds with Kotlin 2.5.0, so analysis
+  aborts with "Kotlin version 2.5.0 is too recent. CodeQL currently supports
+  versions below 2.4.30". `build-mode: none` is not a workaround: for
+  `java-kotlin` it extracts Java only, and this repository has no Java sources.
+  This means **no CodeQL results exist** for this codebase. It is explicitly
+  not a pass with zero findings. Reactivate the workflow once a CodeQL
+  release supports Kotlin 2.5.x, update the pinned action SHAs and confirm a
+  completed manual-build analysis. Secret scanning, push protection and
+  Dependabot remain active in the meantime.
+
 ## Engine and site constraints
 
 - **No JavaScript bridge**: the app cannot read or control page state. That is a security decision; it also means no ad-blocking, no media-session integration and no in-app "now playing" controls.

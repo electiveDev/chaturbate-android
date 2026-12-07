@@ -1,5 +1,26 @@
 name: CodeQL
 
+# TEMPORARILY DISABLED via GitHub (workflow state: disabled_manually).
+#
+# Status: CodeQL analysis is currently UNAVAILABLE for this repository. No
+# analysis runs, so there are NO results. This is not a pass with zero findings.
+#
+# Cause: the pinned CodeQL action bundles CLI 2.27.6, whose Kotlin extractor
+# supports Kotlin versions below 2.4.30. This project builds with Kotlin 2.5.0,
+# so the manual build aborts with:
+#   "Kotlin version 2.5.0 is too recent. CodeQL currently supports versions
+#    below 2.4.30"
+# build-mode: none is not a workaround: for java-kotlin it extracts Java only,
+# and this repository contains no Java sources.
+#
+# Reactivation:
+#  1. wait for a codeql-action/CLI release whose Kotlin extractor supports
+#     Kotlin 2.5.x,
+#  2. update the pinned action SHAs below (and their version comments),
+#  3. re-enable the workflow in GitHub (Actions -> CodeQL -> Enable workflow),
+#  4. confirm a run with build-mode: manual produces a completed analysis.
+# Keep this header and docs/LIMITATIONS.md in sync.
+
 on:
   push:
     branches: [main]
@@ -18,7 +39,7 @@ jobs:
   analyze:
     name: Analyze Kotlin
     # Code scanning needs a public repository or GitHub Advanced Security.
-    # The job activates automatically when the repository becomes public.
+    # The workflow is currently disabled at the GitHub level; see the header.
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 45

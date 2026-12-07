@@ -3,20 +3,30 @@ package io.github.electivedev.chaturbateandroid
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.fragment.app.FragmentActivity
 import io.github.electivedev.chaturbateandroid.data.AppSettings
+import io.github.electivedev.chaturbateandroid.data.BrowserDataCleaner
+import io.github.electivedev.chaturbateandroid.security.AppLock
+import io.github.electivedev.chaturbateandroid.security.AppLockStore
+import io.github.electivedev.chaturbateandroid.security.BiometricUnlock
+import io.github.electivedev.chaturbateandroid.security.KeystoreVault
+import io.github.electivedev.chaturbateandroid.security.LockController
 import io.github.electivedev.chaturbateandroid.ui.AppRoot
 import io.github.electivedev.chaturbateandroid.ui.MessageBus
 import io.github.electivedev.chaturbateandroid.ui.theme.ChaturbateAndroidTheme
 import io.github.electivedev.chaturbateandroid.web.BrowserController
 import io.github.electivedev.chaturbateandroid.web.BrowserNotice
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private lateinit var settings: AppSettings
     private lateinit var controller: BrowserController
+    private lateinit var lockStore: AppLockStore
+    private lateinit var lockController: LockController
+    private lateinit var biometric: BiometricUnlock
     private val messageBus = MessageBus()
 
     /** Set while an external browser/app is opened, so that is not treated as leaving. */
@@ -30,6 +40,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         settings = AppSettings(applicationContext)
+        lockController = AppLock.init(applicationContext)
+        lockStore = AppLock.store
+        biometric = AppLock.biometric
+        applyRecentsPrivacy()
+
         controller = BrowserController(
             activity = this,
             settings = settings,
@@ -50,9 +65,25 @@ class MainActivity : ComponentActivity() {
                     controller = controller,
                     settings = settings,
                     messageBus = messageBus,
+                    lockStore = lockStore,
+                    lockController = lockController,
+                    biometric = biometric,
+                    onResetProtectedData = ::resetProtectedData,
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lockController.onForeground()
+        applyRecentsPrivacy()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Rotating or otherwise recreating the activity is not "leaving the app".
+        if (!isChangingConfigurations) lockController.onBackground()
     }
 
     override fun onResume() {
@@ -85,6 +116,38 @@ class MainActivity : ComponentActivity() {
         // Home or Recents: stop playback and remove the task instead of keeping
         // the page (or a small window) alive in the background.
         if (externalActivityStarted || isFinishing) return
+        quitRequested = true
+        finishAndRemoveTask()
+    }
+
+    /**
+     * With the app lock enabled the recent-apps thumbnail must not show the
+     * page. Android 13 added a precise switch for that; older releases only
+     * offer FLAG_SECURE, which also blocks screenshots while the app is open.
+     */
+    internal fun applyRecentsPrivacy() {
+        if (!::lockStore.isInitialized) return
+        val hide = lockStore.isEnabled
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!hide)
+        } else if (hide) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    /**
+     * The only recovery from a forgotten PIN: drop the lock, the settings and
+     * the site session, then end the task so the app starts from scratch.
+     */
+    private fun resetProtectedData() {
+        lockStore.wipe()
+        biometric.forgetToken()
+        KeystoreVault.deleteKey()
+        AppSettings(applicationContext).wipe()
+        BrowserDataCleaner.clear(applicationContext, controller.webView)
+        lockController.onLockDisabled()
         quitRequested = true
         finishAndRemoveTask()
     }

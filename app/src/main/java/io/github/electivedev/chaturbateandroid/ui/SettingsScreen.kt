@@ -40,6 +40,10 @@ import io.github.electivedev.chaturbateandroid.BuildConfig
 import io.github.electivedev.chaturbateandroid.R
 import io.github.electivedev.chaturbateandroid.data.AppSettings
 import io.github.electivedev.chaturbateandroid.data.ThemeMode
+import io.github.electivedev.chaturbateandroid.security.AppLockStore
+import io.github.electivedev.chaturbateandroid.security.BiometricUnlock
+import io.github.electivedev.chaturbateandroid.security.LockController
+import io.github.electivedev.chaturbateandroid.ui.security.SecuritySettingsSection
 import io.github.electivedev.chaturbateandroid.web.StartPage
 import io.github.electivedev.chaturbateandroid.update.ReleaseInfo
 import io.github.electivedev.chaturbateandroid.update.UpdateCheckResult
@@ -51,6 +55,9 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     settings: AppSettings,
     snackbarHostState: SnackbarHostState,
+    lockStore: AppLockStore,
+    lockController: LockController,
+    biometric: BiometricUnlock,
     onBack: () -> Unit,
     onClearData: () -> Unit,
     onOpenSystemStorage: () -> Unit,
@@ -127,6 +134,14 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+
+            SectionHeader(R.string.settings_section_security)
+            SecuritySettingsSection(
+                store = lockStore,
+                controller = lockController,
+                biometric = biometric,
+                onMessage = { text -> scope.launch { snackbarHostState.showSnackbar(text) } },
             )
 
             SectionHeader(R.string.settings_section_privacy)
@@ -228,12 +243,6 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = 12.dp),
             ) {
                 Text(stringResource(R.string.settings_source))
-            }
-            TextButton(
-                onClick = { Links.openHttps(context, Links.SITE_TERMS) },
-                modifier = Modifier.padding(horizontal = 12.dp),
-            ) {
-                Text(stringResource(R.string.settings_legal))
             }
             Text(
                 text = stringResource(R.string.settings_license),

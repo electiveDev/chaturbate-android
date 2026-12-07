@@ -163,6 +163,28 @@ class BrowserController(
         webView?.onPause()
     }
 
+    /**
+     * App-lock integration: while locked the page must not keep playing, and
+     * the timers are paused so nothing advances behind the authentication
+     * screen. The page itself is untouched; it simply continues after unlock.
+     */
+    fun onLockStateChanged(locked: Boolean) {
+        val view = webView ?: return
+        if (locked) {
+            view.evaluateJavascript(LockMedia.PAUSE_MEDIA, null)
+            view.onPause()
+            view.pauseTimers()
+        } else {
+            view.resumeTimers()
+            view.onResume()
+        }
+    }
+
+    /** Pauses every media element; exposed for the instrumentation test. */
+    fun pauseMediaForLock() {
+        webView?.evaluateJavascript(LockMedia.PAUSE_MEDIA, null)
+    }
+
     fun clearBrowsingData() {
         BrowserDataCleaner.clear(activity, webView)
         state.error = null

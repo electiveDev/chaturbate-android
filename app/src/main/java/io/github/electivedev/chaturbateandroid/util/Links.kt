@@ -8,8 +8,6 @@ import io.github.electivedev.chaturbateandroid.BuildConfig
 /** The only outbound links the app ever offers. */
 object Links {
 
-    const val SITE_TERMS: String = "https://chaturbate.com/terms/"
-
     fun sourceCodeUrl(): String = "https://github.com/" + BuildConfig.GITHUB_REPO
 
     fun openHttps(context: Context, url: String): Boolean {

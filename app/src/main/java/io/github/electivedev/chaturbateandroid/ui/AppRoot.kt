@@ -19,11 +19,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.electivedev.chaturbateandroid.BuildConfig
+import io.github.electivedev.chaturbateandroid.MainActivity
 import io.github.electivedev.chaturbateandroid.R
 import io.github.electivedev.chaturbateandroid.data.AppSettings
 import io.github.electivedev.chaturbateandroid.data.BrowserDataCleaner
+import io.github.electivedev.chaturbateandroid.security.AppLockStore
+import io.github.electivedev.chaturbateandroid.security.BiometricUnlock
+import io.github.electivedev.chaturbateandroid.security.LockController
 import io.github.electivedev.chaturbateandroid.ui.components.AboutDialog
 import io.github.electivedev.chaturbateandroid.ui.components.UpdateDialog
+import io.github.electivedev.chaturbateandroid.ui.security.LockScreen
 import io.github.electivedev.chaturbateandroid.update.ReleaseInfo
 import io.github.electivedev.chaturbateandroid.update.UpdateCheckResult
 import io.github.electivedev.chaturbateandroid.update.UpdateChecker
@@ -31,12 +36,24 @@ import io.github.electivedev.chaturbateandroid.util.Links
 import io.github.electivedev.chaturbateandroid.web.BrowserController
 import kotlinx.coroutines.launch
 
-/** Decides between the disclaimer, the browser and the settings screen. */
+/**
+ * Decides between the lock screen, the disclaimer, the browser and the
+ * settings screen.
+ *
+ * While the app is locked, the site is only composed if this process already
+ * unlocked once: on a cold start there is no WebView behind the lock screen at
+ * all, so no page can flash before authentication. A later lock keeps the page
+ * alive but fully covered by the opaque lock surface.
+ */
 @Composable
 fun AppRoot(
     controller: BrowserController,
     settings: AppSettings,
     messageBus: MessageBus,
+    lockStore: AppLockStore,
+    lockController: LockController,
+    biometric: BiometricUnlock,
+    onResetProtectedData: () -> Unit,
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -50,15 +67,26 @@ fun AppRoot(
     val noAppForLinkText = stringResource(R.string.notice_no_app_for_link)
     val clearedText = stringResource(R.string.settings_clear_data_done)
 
-    if (!settings.disclaimerAccepted) {
-        DisclaimerScreen(
-            onAccept = { settings.acceptDisclaimer() },
-            onExit = { (context as? android.app.Activity)?.finish() },
-        )
-        return
+    LaunchedEffect(lockController.locked) {
+        controller.onLockStateChanged(lockController.locked)
+        if (lockController.locked) {
+            // Compose dialogs live in their own window above the activity, so
+            // they would float above the lock overlay. Close them instead.
+            showSettings = false
+            showAbout = false
+            showClearData = false
+            pendingUpdate = null
+        }
     }
 
-    LaunchedEffect(Unit) {
+    // The recent-apps thumbnail switch follows the setting immediately, not
+    // only after the next activity start.
+    LaunchedEffect(lockStore.mode) {
+        (context as? MainActivity)?.applyRecentsPrivacy()
+    }
+
+    LaunchedEffect(lockController.locked) {
+        if (lockController.locked) return@LaunchedEffect
         if (!settings.checkForUpdatesOnStart) return@LaunchedEffect
         if (!isUpdateCheckDue(settings.lastUpdateCheck)) return@LaunchedEffect
         when (val result = UpdateChecker(BuildConfig.GITHUB_REPO).check(BuildConfig.VERSION_NAME)) {
@@ -81,80 +109,102 @@ fun AppRoot(
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (showSettings) {
-            SettingsScreen(
-                settings = settings,
-                snackbarHostState = snackbarHostState,
-                onBack = { showSettings = false },
-                onClearData = { showClearData = true },
-                onOpenSystemStorage = {
-                    runCatching {
-                        context.startActivity(BrowserDataCleaner.appStorageSettingsIntent(context))
+        if (lockController.canShowContent) {
+            if (!settings.disclaimerAccepted) {
+                DisclaimerScreen(
+                    onAccept = { settings.acceptDisclaimer() },
+                    onExit = { (context as? android.app.Activity)?.finish() },
+                )
+            } else {
+                Box(Modifier.fillMaxSize()) {
+                    if (showSettings) {
+                        SettingsScreen(
+                            settings = settings,
+                            snackbarHostState = snackbarHostState,
+                            lockStore = lockStore,
+                            lockController = lockController,
+                            biometric = biometric,
+                            onBack = { showSettings = false },
+                            onClearData = { showClearData = true },
+                            onOpenSystemStorage = {
+                                runCatching {
+                                    context.startActivity(
+                                        BrowserDataCleaner.appStorageSettingsIntent(context),
+                                    )
+                                }
+                            },
+                            onOpenReleasePage = { url ->
+                                if (!Links.openGitHubRelease(context, url)) {
+                                    scope.launch { snackbarHostState.showSnackbar(noAppForLinkText) }
+                                }
+                            },
+                        )
+                    } else {
+                        BrowserScreen(
+                            controller = controller,
+                            snackbarHostState = snackbarHostState,
+                            onOpenSettings = { showSettings = true },
+                            onOpenAbout = { showAbout = true },
+                            onClearData = { showClearData = true },
+                        )
                     }
-                },
-                onOpenReleasePage = { url ->
-                    if (!Links.openGitHubRelease(context, url)) {
-                        scope.launch { snackbarHostState.showSnackbar(noAppForLinkText) }
-                    }
-                },
-            )
-        } else {
-            BrowserScreen(
-                controller = controller,
-                snackbarHostState = snackbarHostState,
-                onOpenSettings = { showSettings = true },
-                onOpenAbout = { showAbout = true },
-                onClearData = { showClearData = true },
+                }
+
+                if (showClearData && !lockController.locked) {
+                    AlertDialog(
+                        onDismissRequest = { showClearData = false },
+                        title = { Text(stringResource(R.string.settings_clear_data_confirm_title)) },
+                        text = { Text(stringResource(R.string.settings_clear_data_confirm_message)) },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showClearData = false
+                                    controller.clearBrowsingData()
+                                    messageBus.show(clearedText)
+                                },
+                            ) {
+                                Text(stringResource(R.string.settings_clear_data))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showClearData = false }) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
+                        },
+                    )
+                }
+
+                if (!lockController.locked) pendingUpdate?.let { release ->
+                    UpdateDialog(
+                        release = release,
+                        currentVersion = BuildConfig.VERSION_NAME,
+                        onOpenRelease = {
+                            if (!Links.openGitHubRelease(context, release.htmlUrl)) {
+                                messageBus.show(noAppForLinkText)
+                            }
+                        },
+                        onSkip = { settings.skipUpdate(release.tag) },
+                        onDismiss = { pendingUpdate = null },
+                    )
+                }
+
+                if (showAbout && !lockController.locked) {
+                    AboutDialog(onDismiss = { showAbout = false })
+                }
+            }
+        }
+
+        if (lockController.locked) {
+            LockScreen(
+                store = lockStore,
+                biometric = biometric,
+                onUnlocked = { lockController.unlock() },
+                onResetRequested = onResetProtectedData,
             )
         }
     }
 
-    if (showClearData) {
-        AlertDialog(
-            onDismissRequest = { showClearData = false },
-            title = { Text(stringResource(R.string.settings_clear_data_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_clear_data_confirm_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearData = false
-                        controller.clearBrowsingData()
-                        messageBus.show(clearedText)
-                    },
-                ) {
-                    Text(stringResource(R.string.settings_clear_data))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearData = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-
-    pendingUpdate?.let { release ->
-        UpdateDialog(
-            release = release,
-            currentVersion = BuildConfig.VERSION_NAME,
-            onOpenRelease = {
-                if (!Links.openGitHubRelease(context, release.htmlUrl)) {
-                    messageBus.show(noAppForLinkText)
-                }
-            },
-            onSkip = { settings.skipUpdate(release.tag) },
-            onDismiss = { pendingUpdate = null },
-        )
-    }
-
-    if (showAbout) {
-        AboutDialog(
-            onDismiss = { showAbout = false },
-            onOpenTerms = { Links.openHttps(context, Links.SITE_TERMS) },
-        )
-    }
-
-    BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = showSettings && !lockController.locked) { showSettings = false }
 }
 
 internal fun isUpdateCheckDue(lastCheck: Long, now: Long = System.currentTimeMillis()): Boolean =

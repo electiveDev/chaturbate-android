@@ -4,9 +4,9 @@
 
     <!-- First run disclaimer -->
     <string name="disclaimer_title">Unofficial third-party app</string>
-    <string name="disclaimer_point_affiliation">This app is an unofficial client for chaturbate.com. It is not affiliated with, endorsed by, or connected to the website operator.</string>
+    <string name="disclaimer_point_affiliation">This app is an unofficial client for Chaturbate. It is not affiliated with, endorsed by, or connected to the website operator.</string>
     <string name="disclaimer_point_adults">The website contains adult content. You must be at least 18 years old, or of legal age in your country, to continue.</string>
-    <string name="disclaimer_point_content">All content is provided by chaturbate.com. The app only displays the website and stores no content of its own.</string>
+    <string name="disclaimer_point_content">All content is provided by the website. The app only displays the site and stores no content of its own.</string>
     <string name="disclaimer_point_terms">Your use of the website is governed by its own terms of service and privacy policy.</string>
     <string name="disclaimer_accept">I am of legal age and understand</string>
     <string name="disclaimer_exit">Exit</string>
@@ -16,9 +16,9 @@
     <string name="action_reload">Reload</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_settings">Settings</string>
-    <string name="action_clear_data">Delete browsing data</string>
+        <string name="action_clear_data">Delete browsing data</string>
     <string name="action_about">About</string>
-    <string name="loading">Loadingâ€¦</string>
+    <string name="loading">Loading…</string>
     <string name="offline_banner">You are offline</string>
 
     <!-- Errors -->
@@ -75,7 +75,7 @@
     <string name="settings_section_updates">Updates</string>
     <string name="settings_check_on_start">Check for updates on start</string>
     <string name="settings_check_now">Check now</string>
-    <string name="settings_checking">Checkingâ€¦</string>
+    <string name="settings_checking">Checking…</string>
     <string name="settings_up_to_date">You are using the latest version</string>
     <string name="settings_update_available">Version %1$s is available</string>
     <string name="settings_update_failed">Update check failed: %1$s</string>
@@ -84,7 +84,66 @@
     <string name="settings_source">Source code on GitHub</string>
     <string name="settings_webview_version">WebView engine %1$s</string>
     <string name="settings_license">Licensed under the MIT License</string>
-    <string name="settings_legal">Legal information</string>
+
+
+    <!-- App lock -->
+    <string name="lock_title">App locked</string>
+    <string name="lock_subtitle_pin">Enter your PIN to continue</string>
+    <string name="lock_subtitle_biometric">Use your fingerprint, your face or your PIN</string>
+    <string name="lock_unreadable">The stored PIN can no longer be read. Delete the app data to use the app again.</string>
+    <string name="lock_wrong_pin">Wrong PIN</string>
+    <string name="lock_locked_out">Too many attempts. Try again in %1$s.</string>
+    <string name="lock_forgot">Forgot PIN?</string>
+    <string name="lock_use_pin">Use PIN</string>
+    <string name="lock_use_biometric">Use biometrics</string>
+    <string name="lock_biometric_failed">Biometric authentication failed. Use your PIN.</string>
+    <string name="lock_biometric_needs_setup">Biometric data changed. Unlock with your PIN, then set biometrics up again.</string>
+    <string name="lock_biometric_prompt_title">Unlock the app</string>
+    <string name="lock_biometric_prompt_subtitle">Confirm your fingerprint or face</string>
+    <string name="lock_recovery_title">Forgotten PIN</string>
+    <string name="lock_recovery_body">There is no PIN recovery, because a recovery path would weaken the lock. To use the app again, delete the app data: the PIN, all settings, cookies and the signed-in session. You will have to sign in again.</string>
+    <string name="lock_recovery_confirm">Delete app data</string>
+
+    <!-- PIN entry -->
+    <string name="pin_create_title">Create a PIN</string>
+    <string name="pin_create_subtitle">Four to eight digits. You need it whenever the app is locked.</string>
+    <string name="pin_confirm_title">Confirm the PIN</string>
+    <string name="pin_confirm_subtitle">Enter the same digits again</string>
+    <string name="pin_confirm_mismatch">The PINs do not match</string>
+    <string name="pin_verify_title">Enter your PIN</string>
+    <string name="pin_verify_subtitle">Confirm that it is you</string>
+    <string name="pin_continue">Continue</string>
+    <string name="pin_restart">Start over</string>
+    <string name="pin_backspace">Delete the last digit</string>
+
+    <!-- Privacy and security settings -->
+    <string name="settings_section_security">Privacy and security</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_off">Off</string>
+    <string name="settings_app_lock_pin">PIN</string>
+    <string name="settings_app_lock_biometric">Biometrics with PIN fallback</string>
+    <string name="settings_auto_lock">Lock automatically</string>
+    <string name="settings_auto_lock_immediately">Immediately when leaving the app</string>
+    <string name="settings_auto_lock_30s">After 30 seconds</string>
+    <string name="settings_auto_lock_1m">After 1 minute</string>
+    <string name="settings_auto_lock_5m">After 5 minutes</string>
+    <string name="settings_auto_lock_15m">After 15 minutes</string>
+    <string name="settings_change_pin">Change PIN</string>
+    <string name="settings_change_pin_summary">Your current PIN is required first</string>
+    <string name="settings_lock_now">Lock now</string>
+    <string name="settings_lock_now_summary">Ask for authentication immediately</string>
+    <string name="settings_lock_now_done">App locked</string>
+    <string name="settings_disable_lock">Turn off app lock</string>
+    <string name="settings_disable_lock_summary">Your current PIN is required first. The PIN is then deleted.</string>
+    <string name="settings_security_recovery_hint">If you forget the PIN, the only way back in is deleting all app data, which signs you out.</string>
+    <string name="settings_pin_enabled">App lock is on</string>
+    <string name="settings_pin_changed">PIN updated</string>
+    <string name="settings_lock_disabled">App lock is off</string>
+    <string name="settings_biometric_enabled">Biometric unlock is on</string>
+    <string name="settings_biometric_failed">Biometric setup was not completed</string>
+    <string name="settings_biometric_enroll_subtitle">Confirm once so the app can use your biometrics</string>
+    <string name="settings_biometric_not_enrolled">No fingerprint or face is enrolled on this device</string>
+    <string name="settings_biometric_unavailable">Biometric authentication is currently not available</string>
 
     <!-- Update dialog -->
     <string name="update_title">Update available</string>
@@ -96,9 +155,8 @@
     <!-- About -->
     <string name="about_title">About this app</string>
     <string name="about_logo_description">Project logo</string>
-    <string name="about_body">Unofficial, open-source client for chaturbate.com, built with Android WebView. No analytics, no tracking, no advertising and no backend service. The app stores only local settings and the browser session of the website.</string>
-    <string name="about_legal_body">Not affiliated with chaturbate.com or its operator. All trademarks belong to their owners. The site\u2019s terms of service and privacy policy apply to your use of the website. Adult content is only available in countries and to persons where it is legal.</string>
-    <string name="about_terms">Open website terms</string>
+    <string name="about_body">Unofficial, open-source client for Chaturbate, built with Android WebView. No analytics, no tracking, no advertising and no backend service. The app stores only local settings and the browser session of the site.</string>
+    <string name="about_legal_body">An independent, unofficial third-party project, not affiliated with, endorsed by or authorised by Chaturbate or its operator. All trademarks belong to their owners. The site\u2019s terms of service and privacy policy apply to your use of the website. Adult content is only available in countries and to persons where it is legal.</string>
     <string name="about_close">Close</string>
 
     <!-- Transient notices -->

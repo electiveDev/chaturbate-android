@@ -70,6 +70,17 @@ class AppSettings(context: Context) {
         prefs.edit { putString(KEY_SKIPPED_VERSION, version) }
     }
 
+    /** Removes every stored preference; used by the forgotten-PIN recovery. */
+    fun wipe() {
+        prefs.edit { clear() }
+        themeMode = ThemeMode.SYSTEM
+        startPage = StartPage.HOME
+        checkForUpdatesOnStart = true
+        disclaimerAccepted = false
+        lastUpdateCheck = 0L
+        skippedUpdateVersion = null
+    }
+
     private fun readStartPage(): StartPage {
         val stored = prefs.getString(KEY_START_PAGE, null) ?: return StartPage.HOME
         return runCatching { StartPage.valueOf(stored) }.getOrDefault(StartPage.HOME)

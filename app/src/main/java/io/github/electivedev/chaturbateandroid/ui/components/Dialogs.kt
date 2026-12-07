@@ -67,10 +67,7 @@ fun UpdateDialog(
 }
 
 @Composable
-fun AboutDialog(
-    onDismiss: () -> Unit,
-    onOpenTerms: () -> Unit,
-) {
+fun AboutDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.about_title)) },
@@ -97,11 +94,6 @@ fun AboutDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.about_close)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { onOpenTerms(); onDismiss() }) {
-                Text(stringResource(R.string.about_terms))
-            }
         },
     )
 }

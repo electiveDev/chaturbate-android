@@ -60,6 +60,8 @@ Out of scope:
 - PINs are compared in constant time and never logged; the numeric keypad is drawn in-app, so no third-party keyboard receives the digits.
 - Failed attempts are counted persistently: after four free attempts the wait grows from 30 seconds to 15 minutes and survives restarts.
 - Biometric unlock uses a keystore key that requires a fresh `BIOMETRIC_STRONG` authentication and is invalidated when biometric data changes; a changed enrolment forces the PIN and a new setup instead of silently unlocking.
+- The keystore key uses randomised AES-GCM encryption, so the IV always comes from the keystore and is never reused across enrolments; the app stores only the IV and the sealed random token, never the plaintext.
+- Diagnostics for the biometric flow exist in debug builds only and log stage names, exception classes and `BiometricPrompt` error codes; no PIN, token, IV or ciphertext is written to logcat, and release builds log nothing.
 - Enabling, changing or disabling the lock always requires the current PIN.
 - Recovery is deliberate and destructive: the only way past a forgotten PIN is deleting all app data, settings and the browse session.
 - While locked, the page is covered by an opaque surface, its media is paused and its timers are paused. No site content is composed at all before the first unlock of a process.

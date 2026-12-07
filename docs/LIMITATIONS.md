@@ -32,7 +32,8 @@ This list is deliberately blunt. If something is not verified, it says so.
 - **Predictive back animation** with gestural navigation
 - **Battery and thermal behaviour** under sustained playback
 - **Update check** against a real published release (logic is unit-tested with fixtures)
-- **Biometric unlock** with an enrolled fingerprint or face; the emulator image has no biometric enrolment, so only the "not enrolled" branch was exercised
+- **Biometric unlock** with a real fingerprint or face: enrolment, unlock, cold start and the PIN fallback work on an emulator with a simulated fingerprint, but a real sensor, vendor biometric UI and a second enrolled finger are still untested
+- **Enrolment-change invalidation on hardware**: enrolling another fingerprint is expected to invalidate the keystore key (`setInvalidatedByBiometricEnrollment(true)`), which makes the app fall back to the PIN; the emulator refused a second enrolment, so this path is unverified
 - **Video paused by the lock** on the live site; the mechanism is proven with a local H.264/AAC fixture
 
 ## App lock constraints

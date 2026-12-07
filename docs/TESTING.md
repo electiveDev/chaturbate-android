@@ -1,6 +1,6 @@
 # Testing
 
-## Environment used for 0.3.0-alpha
+## Environment used for 0.3.1-alpha
 
 | Item | Value |
 |---|---|
@@ -15,9 +15,10 @@ The emulator is not a substitute for a phone: no real camera, no sustained therm
 ## Automated results
 
 ```text
-:app:testDebugUnitTest        54 tests, 0 failures
-:app:lintDebug                BUILD SUCCESSFUL (0 errors)
-:app:connectedDebugAndroidTest 20 tests, 0 failures
+:app:testDebugUnitTest          59 tests, 0 failures
+:app:lintDebug                  BUILD SUCCESSFUL (0 errors)
+:app:lintRelease                BUILD SUCCESSFUL (0 errors)
+:app:connectedDebugAndroidTest  27 tests, 0 failures
 ```
 
 Instrumentation tests:
@@ -30,6 +31,12 @@ Instrumentation tests:
 | `AppLockStoreTest` | Real Keystore round trip: PIN stored hashed and verifies, wrong PIN rejected, 4-8 digits, PIN never appears in plaintext, mode/interval/failure counters survive a new instance |
 | `LockControllerTest` | Cold start locks, unlock allows content, "immediately" locks on background, a 30 s interval locks only after the wait, rotation keeps the lock, disabling clears it |
 | `LockMediaPauseTest` | A playing H.264 fixture is paused by the exact script the app runs when it locks |
+| `BiometricKeyStoreTest` | The lock's keystore key contract: the keystore supplies a fresh 12-byte IV per encryption, a caller-provided IV is rejected with `InvalidAlgorithmParameterException`, a decrypt cipher initialises with the stored IV, and using the key without a fresh authentication fails |
+
+Unit tests additionally cover `BiometricDiagnostics` (single-line, length-capped,
+secret-free exception descriptions and `BiometricPrompt` error-code names) next to
+the existing URL policy, error mapping, version parsing, PIN policy and locking
+tests.
 
 Fixtures are served through `WebViewAssetLoader` under `https://appassets.androidplatform.net/`; the test clip lives in `app/src/debug/assets` and is excluded from release builds. No test contacts the live site.
 
@@ -64,8 +71,27 @@ Fixtures are served through `WebViewAssetLoader` under `https://appassets.androi
 | Recent-apps card shows a blank thumbnail while the lock is enabled | Pass |
 | Forgotten-PIN reset deletes the lock, settings and session, then ends the process | Pass |
 | Biometrics with no enrolment → option disabled with an explanation, PIN still works | Pass |
+| Biometrics with an enrolled emulator fingerprint: create PIN → confirm → prompt → `adb emu finger touch 1` → mode switches to "Biometrics with PIN fallback" | Pass |
+| Lock now → prompt starts by itself → simulated finger → app unlocks (`authenticate:ok`) | Pass |
+| Home and return, and a fresh process, both show the lock before any site content and start the prompt again | Pass |
+| "Use PIN" on the prompt (`ERROR_NEGATIVE_BUTTON`) → PIN pad → correct PIN unlocks | Pass |
 
 The site's own age-verification dialog appeared during testing. It is **not an app bug** and was not bypassed.
+
+## Debug diagnostics for the biometric flow
+
+Debug builds log one line per stage under the `BiometricDiag` tag, which is what
+identified the 0.3.0-alpha failure as
+`enroll:keystore-failed | InvalidAlgorithmParameterException: Caller-provided IV not permitted`:
+
+```bash
+adb logcat -s BiometricDiag:D
+```
+
+Typical successful run: `status:canAuthenticate | result=0`, `enroll:prompting`,
+`prompt:started`, `enroll:sealed | ivBytes=12`, later `authenticate:prompting`,
+`prompt:started`, `authenticate:ok`. Release builds contain no diagnostics and log
+nothing; the stage and detail also appear in the error message in debug builds only.
 
 ## Measurements
 

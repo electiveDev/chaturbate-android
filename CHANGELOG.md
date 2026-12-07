@@ -12,6 +12,47 @@ All notable changes to this project are documented here. The format follows
 - Download handling decision and tablet/foldable layout
 - Accessibility sweep (TalkBack labels, large font, high contrast)
 
+## [0.3.1-alpha] - 2026-12-07
+
+Biometric setup failed on real hardware with "Biometric setup was not completed".
+This release fixes the cause and makes such failures diagnosable.
+
+### Fixed
+
+- **Biometric enrolment never completed.** The lock's keystore key is a
+  randomised-encryption AES-GCM key, but the app handed its own IV to
+  `Cipher.init(ENCRYPT_MODE, …)`. Android rejects that with
+  `InvalidAlgorithmParameterException: Caller-provided IV not permitted`, so the
+  setup failed before the prompt appeared and the UI could only show a generic
+  message. Encryption now lets the keystore pick the IV and reads it back with
+  `Cipher.getIV()`; decryption still uses the stored IV.
+- A key or token left behind by a failed enrolment is deleted instead of leaving
+  the lock half configured.
+- A prompt whose `BiometricPrompt` call lands in a fragment transaction that
+  cannot run (dialog dismissal in the same frame) is retried once instead of
+  failing, and a finishing or destroyed host activity is reported as such
+  instead of throwing.
+
+### Added
+
+- Debug-only biometric diagnostics under the `BiometricDiag` logcat tag: every
+  stage (`status`, `enroll`, `authenticate`, `prompt`) logs the outcome, the
+  exception class and message, and the `BiometricPrompt` error name. Debug
+  builds also append the failing stage and detail to the error message; release
+  builds log nothing and show the plain message. No PIN, token, IV or ciphertext
+  is ever logged.
+- Instrumentation tests that pin the keystore contract: the keystore supplies a
+  fresh 12-byte IV per encryption, a caller-provided IV is rejected, and using
+  the key without a fresh biometric authentication fails. Unit tests cover the
+  diagnostic formatting and error-code names.
+
+### Verified on the emulator
+
+- Enrolment, unlock, cold start and the PIN fallback of "Biometrics with PIN
+  fallback" with an enrolled emulator fingerprint driven over ADB.
+- Invalidating the key by enrolling different biometric data, and the second
+  physical fingerprint, remain manual checks on a device.
+
 ## [0.3.0-alpha] - 2026-12-07
 
 The first feature release since the browser shell: an optional app lock, plus the
@@ -128,7 +169,8 @@ First internal alpha. Installable, signed APK for manual testing.
 - Downloads are not implemented
 - Battery and thermal behaviour are unmeasured on real hardware
 
-[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.3.0-alpha...HEAD
+[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.3.1-alpha...HEAD
+[0.3.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.3.1-alpha
 [0.3.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.3.0-alpha
 [0.2.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.2.1-alpha
 [0.2.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.2.0-alpha

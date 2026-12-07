@@ -120,7 +120,7 @@ fun LockScreen(
             subtitle = biometricSubtitle,
             negative = usePin,
             onSucceeded = { onUnlocked() },
-            onFailed = { reason ->
+            onFailed = { reason, _ ->
                 when (reason) {
                     BiometricCancelReason.NEEDS_SETUP -> {
                         biometricStatus = BiometricStatus.NEEDS_SETUP

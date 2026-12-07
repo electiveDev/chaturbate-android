@@ -30,6 +30,7 @@ import io.github.electivedev.chaturbateandroid.R
 import io.github.electivedev.chaturbateandroid.security.AppLockMode
 import io.github.electivedev.chaturbateandroid.security.AppLockStore
 import io.github.electivedev.chaturbateandroid.security.AutoLockInterval
+import io.github.electivedev.chaturbateandroid.security.BiometricDiagnostics
 import io.github.electivedev.chaturbateandroid.security.BiometricStatus
 import io.github.electivedev.chaturbateandroid.security.BiometricUnlock
 import io.github.electivedev.chaturbateandroid.security.LockController
@@ -231,13 +232,18 @@ fun SecuritySettingsSection(
                     title = title,
                     subtitle = subtitle,
                     negative = negative,
-                    onDone = { enrolled ->
+                    onDone = { result ->
                         step = null
                         pendingMode = null
-                        if (enrolled) {
+                        if (result.success) {
                             store.enable(AppLockMode.BIOMETRIC)
                             controller.unlock()
                             message(biometricEnabledMessage)
+                        } else if (BiometricDiagnostics.enabled && result.detail != null) {
+                            message(
+                                biometricFailedMessage +
+                                    " (" + (result.stage?.name ?: "?") + ": " + result.detail + ")",
+                            )
                         } else {
                             message(biometricFailedMessage)
                         }

@@ -11,7 +11,6 @@ An unofficial, open-source Android client for Chaturbate, built with Kotlin, Jet
 > **Adults only.** The website contains adult material. Use is limited to persons who are of legal age in their jurisdiction and for whom accessing such material is legal.
 
 [![CI](https://github.com/electiveDev/chaturbate-android/actions/workflows/ci.yml/badge.svg)](https://github.com/electiveDev/chaturbate-android/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/electiveDev/chaturbate-android/actions/workflows/codeql.yml/badge.svg)](https://github.com/electiveDev/chaturbate-android/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ## What this is
@@ -113,7 +112,7 @@ Honesty matters more than a feature checklist. Details and raw results: [docs/TE
 
 ## Known limitations
 
-Read [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Highlights: service-worker and IndexedDB data has no public delete API before Android 14 (the app links to system storage settings), downloads are not implemented, and site behaviour can change at any time.
+Read [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Highlights: service-worker and IndexedDB data has no public delete API before Android 14 (the app links to system storage settings), downloads are not implemented, and site behaviour can change at any time. CodeQL scanning is temporarily unavailable because the pinned CodeQL CLI does not support Kotlin 2.5.0 yet; the workflow is kept but disabled, so there are no code-scanning results — see the security tooling constraints in the same file.
 
 ## Why WebView and not GeckoView
 

@@ -23,8 +23,8 @@ android {
         applicationId = "io.github.electivedev.chaturbateandroid"
         minSdk = 28
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.0-alpha"
+        versionCode = 4
+        versionName = "0.2.1-alpha"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 

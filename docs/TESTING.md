@@ -1,6 +1,6 @@
 # Testing
 
-## Environment used for 0.1.1-alpha
+## Environment used for 0.2.1-alpha
 
 | Item | Value |
 |---|---|
@@ -47,6 +47,10 @@ Fixtures are served through `WebViewAssetLoader` under `https://appassets.androi
 | Dark mode via system setting (app chrome follows, site untouched) | Pass |
 | Release APK installs, launches and loads the site (production configuration) | Pass |
 | `apksigner verify` on the release APK | Pass |
+| Launcher icon: adaptive foreground on the brand background, uncropped under circular and rounded-square masks; legacy square and round fallbacks | Pass |
+| Splash screen: badge centred on the brand background, no cropping under the Android 12+ circular mask, light and dark theme | Pass |
+| About dialog: badge rendered at 72 dp, no stretching, legible in light and dark theme | Pass |
+| Home/Recents quit regression with the new icon resources | Pass |
 
 The site's own age-verification dialog appeared during testing. It is **not an app bug** and was not bypassed.
 
@@ -54,8 +58,8 @@ The site's own age-verification dialog appeared during testing. It is **not an a
 
 | Metric | Emulator result | Interpretation |
 |---|---|---|
-| Cold start (`am start -W`, release) | 689 ms | Emulator CPU; a modern phone should be comparable or faster |
-| Release APK size | 2,086,661 bytes (~2.0 MB) | No bundled engine, no native libraries |
+| Cold start (`am start -W`, release) | 509 ms warm / 689 ms cold | Emulator CPU; a modern phone should be comparable or faster |
+| Release APK size | 2,267,755 bytes (~2.2 MB) | No bundled engine, no native libraries; ~184 KB of it is the launcher, splash and About artwork |
 | App process PSS (release, page loaded) | ~87 MB | Excludes the WebView renderer |
 | WebView renderer PSS | ~186 MB | Chromium content process, mostly shared library pages |
 | Crashes during the test session | 0 | |

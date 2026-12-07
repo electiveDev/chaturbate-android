@@ -97,6 +97,7 @@
 
     <!-- About -->
     <string name="about_title">About this app</string>
+    <string name="about_logo_description">Project logo</string>
     <string name="about_body">Unofficial, open-source client for chaturbate.com, built with Android WebView. No analytics, no tracking, no advertising and no backend service. The app stores only local settings and the browser session of the website.</string>
     <string name="about_legal_body">Not affiliated with chaturbate.com or its operator. All trademarks belong to their owners. The site\u2019s terms of service and privacy policy apply to your use of the website. Adult content is only available in countries and to persons where it is legal.</string>
     <string name="about_terms">Open website terms</string>

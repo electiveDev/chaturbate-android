@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo-512.png" width="200" alt="Project logo: a stylized figure in front of a monitor with a play symbol">
+</p>
+
 # chaturbate-android
 
 An unofficial, open-source Android client for [chaturbate.com](https://chaturbate.com/), built with Kotlin, Jetpack Compose and the system Android WebView.
@@ -125,6 +129,17 @@ The site's own terms and the distribution implications are summarised in [docs/L
 
 Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; by participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+## Brand assets
+
+The project logo was generated specifically for this project. It is not an official
+Chaturbate brand asset and is not affiliated with, endorsed by, or connected to the site
+operator. The original file is kept at `assets/logo.png`; its separate licence and the
+clearance caveats are documented in [assets/LOGO-LICENSE.md](assets/LOGO-LICENSE.md).
+
+The adaptive, round and monochrome launcher icons, the splash artwork and the mark in the
+About dialog are all derived from it by `scripts/generate-icons.py` (Python 3 + Pillow).
+Re-run that script after replacing the source file; the original is never modified.
+
 ## License
 
-MIT — see [LICENSE](LICENSE). The licence covers this app's source code only, not the website, its content or its trademarks.
+The source code is MIT licensed — see [LICENSE](LICENSE). The project logo is licensed separately under CC BY 4.0; see [assets/LOGO-LICENSE.md](assets/LOGO-LICENSE.md). Neither licence covers the website, its content or its trademarks.

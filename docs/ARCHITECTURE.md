@@ -13,10 +13,19 @@ MainActivity
   │     ├─ FullscreenVideoHost native overlay for HTML5 fullscreen video
   │     └─ BrowserState        Compose-observable UI state
   ├─ MessageBus                 one-shot notices → snackbar
+  ├─ AppLock (process singleton)
+  │     ├─ LockController         locked state, foreground/background timing
+  │     ├─ AppLockStore           PIN verifier, mode, interval, failure counters
+  │     ├─ PinHasher / PinPolicy  PBKDF2-HMAC-SHA256, digits-only rules (pure)
+  │     ├─ LockoutPolicy          growing delays (pure)
+  │     ├─ KeystoreVault          AES-256-GCM key that never leaves the keystore
+  │     └─ BiometricUnlock        BiometricPrompt + auth-bound, enrol-invalidated key
   └─ Compose UI
         ├─ DisclaimerScreen     first-run notice (unofficial, 18+)
-        ├─ BrowserScreen        top bar, WebView, error overlay, fullscreen
+        ├─ security/LockScreen  PIN pad, biometric prompt, recovery notice
+        ├─ BrowserScreen        top bar, WebView, error overlay, video fullscreen
         ├─ SettingsScreen       theme, data deletion, updates, about
+        │     └─ security/SecuritySettings  app lock, interval, PIN change
         └─ components/Dialogs   update, about, page permission
 UpdateChecker (public GitHub API) ──► ReleaseParser / SemVer (pure, unit-tested)
 BrowserDataCleaner (public WebView APIs)
@@ -57,12 +66,22 @@ Chosen for compatibility with a media-heavy site, within hardening limits:
 - user agent: only the WebView markers (`; wv`, `Version/4.0`) are removed and the real Chromium version is kept; the site otherwise shows its unsupported-browser notice (measured: `display:block` → `display:none`)
 - third-party cookies accepted so embedded payment/verification flows work; that is a deliberate compatibility trade-off documented in [LEGAL.md](LEGAL.md) and [SECURITY.md](../SECURITY.md)
 
+## App lock
+
+The lock is a process singleton (`security/AppLock`), created by the first activity and reused for the lifetime of the process. That is what makes the rules hold:
+
+- **Cold start** calls `onProcessStart()` once per process and locks whenever a lock is configured. The site is not composed at all in that state, so nothing can flash before authentication.
+- **Rotation** never reaches `onBackground()` (the activity reports `isChangingConfigurations`), and `onStart` with no recorded background time cannot lock or unlock anything. An unlocked app stays unlocked only inside the same process.
+- **Leaving** records the time in `onStop`. With "immediately" the app locks at once; with an interval it locks on the next `onStart` if enough time passed (`LockTiming`, pure and unit-tested). Opening an external app counts as leaving, the site page stays composed but hidden behind the opaque lock surface.
+- **Authentication**: PIN entry is verified off the main thread against the stored verifier; failures are counted persistently (`LockoutPolicy`). Biometric unlock uses `BiometricPrompt` with a `CryptoObject` from a keystore key that requires `BIOMETRIC_STRONG` per use and is invalidated when the enrolment changes.
+- **Recovery** is the only path without authentication: it deletes the lock, all settings, cookies and DOM storage, ends the task and the process.
+- **Privacy while locked**: an opaque full-screen surface, `WebView.onPause()` + `pauseTimers()`, and a `pause()` call on the page's existing video elements. With the lock enabled the recent-apps snapshot is suppressed.
+
 ## Fullscreen, back, leaving the app
 
-- **Immersive mode** is a Compose-level state: toolbar hidden, system bars hidden, a close affordance appears; back exits it.
-- **HTML5 fullscreen** is intercepted in `WebChromeClient` and the page's own view is attached to a `FrameLayout` above the Compose tree, so the video surface keeps playing. Back or the page callback removes it.
+- **Video fullscreen** is the site's own HTML5 fullscreen, intercepted in `WebChromeClient`: the page's view is attached to a `FrameLayout` above the Compose tree, so the video surface keeps playing. Back or the page callback removes it. The app-level immersive mode was removed in 0.3.0-alpha; the menu now offers only data deletion, settings and about.
 - **Leaving** with Home or Recents calls `finishAndRemoveTask()` and ends the process in `onDestroy`, so playback stops and no small-window or background session remains. Opening an external browser does not trigger this.
-- **Predictive back** is enabled in the manifest. A single `BackHandler` prioritises video fullscreen → immersive → WebView history; when it is disabled the system performs the predictive exit animation.
+- **Predictive back** is enabled in the manifest. A single `BackHandler` prioritises video fullscreen, then WebView history; when it is disabled the system performs the predictive exit animation.
 
 ## Capture permissions
 
@@ -80,4 +99,4 @@ Chosen for compatibility with a media-heavy site, within hardening limits:
 
 - Pure logic (URL policy, error classification, SemVer, release selection, update check) has JVM unit tests; JSON parsing uses the real `org.json` implementation in tests.
 - Instrumentation tests use local fixtures served by `WebViewAssetLoader` under an `https` origin, so media and storage APIs behave like on the real site without network or accounts.
-- No test depends on chaturbate.com being reachable, which keeps CI deterministic.
+- No test depends on the live site being reachable, which keeps CI deterministic.

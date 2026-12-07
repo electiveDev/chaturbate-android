@@ -24,12 +24,12 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Tests and checks
 
 ```bash
-./gradlew :app:testDebugUnitTest        # 35 JVM tests
+./gradlew :app:testDebugUnitTest        # 54 JVM tests
 ./gradlew :app:lintDebug                # Android Lint (fails on errors)
-./gradlew :app:connectedDebugAndroidTest # 3 instrumentation tests, needs a device
+./gradlew :app:connectedDebugAndroidTest # 20 instrumentation tests, needs a device
 ```
 
-Instrumentation tests need a device or emulator with API 26+; they run against local fixtures and do not touch the network.
+Instrumentation tests need a device or emulator with API 28+; they run against local fixtures and do not touch the network. The app-lock tests exercise the real Android Keystore, so they only run on a device.
 
 ## Release signing
 

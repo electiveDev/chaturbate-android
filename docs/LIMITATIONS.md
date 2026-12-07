@@ -14,11 +14,13 @@ This list is deliberately blunt. If something is not verified, it says so.
 ## Verified manually on an Android 17 emulator
 
 - Site load and render, Cloudflare pass-through, title/history updates
-- Immersive fullscreen, rotation without reload
+- Native HTML5 video fullscreen, rotation without reload
 - Offline error state and recovery
 - Deleting browsing data and the resulting signed-out state
 - Dark/light theme, edge-to-edge insets
 - Release APK installation, launch and site load (production configuration)
+- App lock: PIN creation, confirmation, change and removal, wrong-PIN feedback, persistent rate limiting, automatic locking, cold start, rotation, background return, forgotten-PIN reset
+- Recent-apps thumbnail hidden while the lock is enabled
 
 ## Not verified — needs a physical device and an account
 
@@ -30,6 +32,17 @@ This list is deliberately blunt. If something is not verified, it says so.
 - **Predictive back animation** with gestural navigation
 - **Battery and thermal behaviour** under sustained playback
 - **Update check** against a real published release (logic is unit-tested with fixtures)
+- **Biometric unlock** with an enrolled fingerprint or face; the emulator image has no biometric enrolment, so only the "not enrolled" branch was exercised
+- **Video paused by the lock** on the live site; the mechanism is proven with a local H.264/AAC fixture
+
+## App lock constraints
+
+- **PIN only protects the app, not the session.** Someone with the device and no PIN still has every other app; the lock keeps the site session out of sight, it does not encrypt the WebView profile for other apps.
+- **Biometrics require a strong (class 3) sensor.** Weak face unlock cannot unlock the app, because the keystore key used for the check requires `BIOMETRIC_STRONG`. PIN always works as the fallback.
+- **No PIN recovery.** A forgotten PIN can only be reset by deleting all app data, which also signs the user out. Anything else would be a bypass.
+- **API 28-32 uses `FLAG_SECURE`** to hide the recent-apps thumbnail, which also blocks screenshots while the app is open. Android 13+ uses the narrower per-activity switch.
+- **Killing the process clears the lock state**, which is exactly why every cold start asks for authentication again. A remembered unlock only lives as long as the process.
+- **The forgotten-PIN reset cannot remove the WebView's service workers or IndexedDB** on Android 13 and older; those are owned by the engine profile. It removes cookies, DOM storage, form data, cache and every app preference.
 
 ## Engine and site constraints
 

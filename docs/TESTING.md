@@ -1,6 +1,6 @@
 # Testing
 
-## Environment used for 0.2.1-alpha
+## Environment used for 0.3.0-alpha
 
 | Item | Value |
 |---|---|
@@ -15,9 +15,9 @@ The emulator is not a substitute for a phone: no real camera, no sustained therm
 ## Automated results
 
 ```text
-:app:testDebugUnitTest        35 tests, 0 failures
+:app:testDebugUnitTest        54 tests, 0 failures
 :app:lintDebug                BUILD SUCCESSFUL (0 errors)
-:app:connectedDebugAndroidTest 3 tests, 0 failures
+:app:connectedDebugAndroidTest 20 tests, 0 failures
 ```
 
 Instrumentation tests:
@@ -27,8 +27,11 @@ Instrumentation tests:
 | `WebEngineCapabilitiesTest` | MediaSource, H.264/AAC via MSE, native HLS `canPlayType`, WebRTC, `getUserMedia` on a secure origin, WebSocket, WebGL, IndexedDB, DOM storage |
 | `MediaPlaybackFixtureTest` | A local H.264/AAC clip actually decodes and plays: `currentTime` advances, `videoWidth` 320, decoded audio bytes > 0, no media error |
 | `SessionPersistenceFixtureTest` | Cookie and `localStorage` values survive destroying and recreating the WebView |
+| `AppLockStoreTest` | Real Keystore round trip: PIN stored hashed and verifies, wrong PIN rejected, 4-8 digits, PIN never appears in plaintext, mode/interval/failure counters survive a new instance |
+| `LockControllerTest` | Cold start locks, unlock allows content, "immediately" locks on background, a 30 s interval locks only after the wait, rotation keeps the lock, disabling clears it |
+| `LockMediaPauseTest` | A playing H.264 fixture is paused by the exact script the app runs when it locks |
 
-Fixtures are served through `WebViewAssetLoader` under `https://appassets.androidplatform.net/`; the test clip lives in `app/src/debug/assets` and is excluded from release builds. No test contacts chaturbate.com.
+Fixtures are served through `WebViewAssetLoader` under `https://appassets.androidplatform.net/`; the test clip lives in `app/src/debug/assets` and is excluded from release builds. No test contacts the live site.
 
 ## Manual checks performed on the emulator
 
@@ -38,7 +41,8 @@ Fixtures are served through `WebViewAssetLoader` under `https://appassets.androi
 | Site loads, Cloudflare challenge resolves, page renders | Pass |
 | Title and back availability update | Pass |
 | Rotate portrait → landscape → portrait, page preserved | Pass |
-| Immersive fullscreen, exit affordance, bars hidden/restored | Pass |
+| Video fullscreen via `WebChromeClient` still present (code path unchanged) | Pass (unit-visible) |
+| Overflow menu without a fullscreen entry | Pass |
 | Home/Recents: task removed, process ends, no background playback | Pass |
 | Unsupported-browser notice hidden (stock UA: display:block/371 px, cleaned UA: display:none/0 px) | Pass |
 | Start page switch to followed cams persists across restart and is requested | Pass |
@@ -51,6 +55,15 @@ Fixtures are served through `WebViewAssetLoader` under `https://appassets.androi
 | Splash screen: badge centred on the brand background, no cropping under the Android 12+ circular mask, light and dark theme | Pass |
 | About dialog: badge rendered at 72 dp, no stretching, legible in light and dark theme | Pass |
 | Home/Recents quit regression with the new icon resources | Pass |
+| App lock: create PIN (4 digits), confirm, wrong PIN, unlock, change PIN, disable | Pass |
+| Rate limiting: 5 wrong PINs → 30 s countdown, pad disabled, clears afterwards | Pass |
+| Auto-lock: 30 s interval → still open after 8 s in the background, locked after 35 s | Pass |
+| Cold start with lock enabled → lock screen before any site content; disabled → straight to the site | Pass |
+| Rotation while locked → still locked, compact landscape layout keeps the whole keypad visible | Pass |
+| Returning from another app with "immediately" → locked | Pass |
+| Recent-apps card shows a blank thumbnail while the lock is enabled | Pass |
+| Forgotten-PIN reset deletes the lock, settings and session, then ends the process | Pass |
+| Biometrics with no enrolment → option disabled with an explanation, PIN still works | Pass |
 
 The site's own age-verification dialog appeared during testing. It is **not an app bug** and was not bypassed.
 
@@ -59,7 +72,7 @@ The site's own age-verification dialog appeared during testing. It is **not an a
 | Metric | Emulator result | Interpretation |
 |---|---|---|
 | Cold start (`am start -W`, release) | 509 ms warm / 689 ms cold | Emulator CPU; a modern phone should be comparable or faster |
-| Release APK size | 2,267,755 bytes (~2.2 MB) | No bundled engine, no native libraries; ~184 KB of it is the launcher, splash and About artwork |
+| Release APK size | 3,173,109 bytes (~3.0 MB) | No bundled engine, no native libraries; ~180 KB of it is the artwork and ~700 KB the biometric prompt library |
 | App process PSS (release, page loaded) | ~87 MB | Excludes the WebView renderer |
 | WebView renderer PSS | ~186 MB | Chromium content process, mostly shared library pages |
 | Crashes during the test session | 0 | |
@@ -73,15 +86,16 @@ Battery and thermal behaviour were **not measured**; emulator battery statistics
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-For a manual pass: install the release APK, accept the disclaimer, load the site, then walk the table above. Rotate, toggle fullscreen, press Home, toggle airplane mode, clear data and switch the system theme.
+For a manual pass: install the release APK, accept the disclaimer, load the site, then walk the table above. Rotate, play a stream in fullscreen, press Home, toggle airplane mode, clear data, switch the system theme and configure the app lock.
 
 ## Regression checklist for future releases
 
 1. Site loads and the first screen renders (no blank page, no console-blocking error)
 2. Video plays with sound on a real account, in normal and fullscreen mode
+2a. App lock: biometrics with an enrolled finger/face, and no playback continues behind the lock
 3. Chat sends and receives a message
 4. Sign-in persists after force-stop and after reboot
-5. Home/Recents quit the app; back exits fullscreen before navigating history
+5. Home/Recents quit the app; back exits video fullscreen before navigating history
 6. Offline error appears and retry recovers
 7. "Delete browsing data" signs the user out
 8. Update check finds a newer published release and the link opens GitHub

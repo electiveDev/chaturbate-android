@@ -8,9 +8,55 @@ All notable changes to this project are documented here. The format follows
 
 ### Planned
 
-- Physical-device verification of sign-in, live playback and chat
+- Physical-device verification of sign-in, live playback, chat and biometrics
 - Download handling decision and tablet/foldable layout
 - Accessibility sweep (TalkBack labels, large font, high contrast)
+
+## [0.3.0-alpha] - 2026-12-07
+
+The first feature release since the browser shell: an optional app lock, plus the
+removal of the in-app immersive mode.
+
+### Added
+
+- **Privacy and security settings section** with an optional app lock:
+  - PIN of 4 to 8 digits, entered on an in-app numeric keypad (no third-party
+    keyboard ever sees the digits), created, confirmed, changed and removed with
+    the current PIN required first.
+  - Biometrics through AndroidX `BiometricPrompt` with the PIN as the always
+    available fallback; enrolment changes are detected through a keystore key that
+    is invalidated when the biometric data changes.
+  - Automatic locking immediately when leaving the app, after 30 seconds, 1, 5 or
+    15 minutes; every cold start asks for authentication again.
+  - Persistent rate limiting for wrong PINs: four free attempts, then waits from
+    30 seconds up to 15 minutes that survive restarts.
+- Full-screen native authentication screen with the project logo, PIN dots, error
+  feedback and a compact layout for landscape, in light, dark and dynamic colour.
+- Forgotten-PIN recovery that deletes the lock, all settings and the browse session
+  and restarts the app.
+- Privacy: an opaque cover plus paused media and timers while locked, no site
+  content composed before the first unlock of a process, and a suppressed
+  recent-apps thumbnail while the lock is enabled (Android 13+ switch,
+  `FLAG_SECURE` below that).
+
+### Changed
+
+- The three-dot menu now contains only data deletion, settings and about. The
+  app-level immersive fullscreen mode, its exit affordance and the related system
+  bar handling were removed; the site's own HTML5 video fullscreen, rotation and
+  edge-to-edge layout are unchanged.
+- User-facing text, README and docs refer to the site by name instead of repeating
+  its domain, and state more clearly that this is an independent, unauthorised
+  third-party project without affiliation or endorsement. Technically required
+  URLs and the navigation allowlist are unchanged in the source code.
+
+### Security
+
+- PIN stored only as a salted PBKDF2-HMAC-SHA256 verifier, encrypted with an
+  AES-256-GCM key held by the Android Keystore; constant-time comparison; no PIN
+  or authentication secret is ever logged.
+- Lock state lives in the process, rotation does not unlock, and every entry point
+  into the UI goes through the lock screen.
 
 ## [0.2.1-alpha] - 2026-12-07
 
@@ -60,9 +106,9 @@ First internal alpha. Installable, signed APK for manual testing.
 
 ### Added
 
-- Single-site Android WebView shell for chaturbate.com with native Compose chrome
+- Single-site Android WebView shell for Chaturbate with native Compose chrome
 - Hardened WebView configuration: no JavaScript bridge, no file/content access, mixed content blocked, Safe Browsing, TLS failures cancelled
-- Navigation policy: in-app only for chaturbate.com and subdomains, external links to the system browser, non-HTTP(S) schemes refused
+- Navigation policy: in-app only for the site and its subdomains, external links to the system browser, non-HTTP(S) schemes refused
 - Persistent sessions (cookies + DOM storage), verified across WebView recreation
 - HTML5 video with audio, MediaSource/hls.js and WebRTC playback paths; native fullscreen support
 - Immersive fullscreen mode, rotation without reload, Picture-in-Picture (manual and optional auto-enter)
@@ -82,7 +128,8 @@ First internal alpha. Installable, signed APK for manual testing.
 - Downloads are not implemented
 - Battery and thermal behaviour are unmeasured on real hardware
 
-[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.2.1-alpha...HEAD
+[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.3.0-alpha...HEAD
+[0.3.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.3.0-alpha
 [0.2.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.2.1-alpha
 [0.2.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.2.0-alpha
 [0.1.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.1.1-alpha

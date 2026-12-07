@@ -4,10 +4,12 @@ Not legal advice. This is a summary of what was checked while building the app, 
 
 ## Unofficial status and trademarks
 
-- The app is an independent third-party client. It is **not affiliated with, endorsed by, or connected to** chaturbate.com or its operator. This is stated in the README, in the app's first-run notice and in the About dialog.
+- The app is an independent third-party client. It is **not affiliated with, endorsed by, authorized by, or connected to** Chaturbate or its operator. This is stated in the README, in the app's first-run notice, in the About dialog and in the app lock screen's surrounding text.
 - The name "Chaturbate" is used descriptively (nominative use) to say which website the app opens. All trademarks remain with their owners.
-- The app ships its own icon — a play mark in a chat bubble, drawn from scratch — and contains no official logo, wordmark or site artwork.
+- The app ships its own independently generated logo (`assets/logo.png`, see `assets/LOGO-LICENSE.md`) and contains no official logo, wordmark, screenshot or promotional material of the site.
 - Do not rename the project or app in a way that implies official status, and do not use the site's branding in store listings.
+- User-facing text refers to the site by name only and avoids unnecessary links and domain strings; technically required URLs, the navigation allowlist and the security checks stay in the source code and are documented where needed.
+- None of this guarantees protection against DMCA notices or trademark claims. It lowers the obvious risks (no copied artwork, no implied endorsement) and nothing more; a lawyer still has to assess a public release.
 
 ## Website terms of service
 

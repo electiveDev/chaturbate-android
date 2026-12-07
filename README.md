@@ -4,9 +4,9 @@
 
 # chaturbate-android
 
-An unofficial, open-source Android client for [chaturbate.com](https://chaturbate.com/), built with Kotlin, Jetpack Compose and the system Android WebView.
+An unofficial, open-source Android client for Chaturbate, built with Kotlin, Jetpack Compose and the system Android WebView.
 
-> **Unofficial third-party project.** This app is not affiliated with, endorsed by, sponsored by, or connected to chaturbate.com or its operator. "Chaturbate" and all related marks belong to their owners. The app uses its own icon and contains no official branding. All content is served by the website; the app only displays it.
+> **Unofficial third-party project.** This app is not affiliated with, endorsed by, sponsored by, or connected to Chaturbate or its operator. "Chaturbate" and all related marks belong to their owners. The app uses its own icon and contains no official branding. All content is served by the website; the app only displays it.
 >
 > **Adults only.** The website contains adult material. Use is limited to persons who are of legal age in their jurisdiction and for whom accessing such material is legal.
 
@@ -20,7 +20,7 @@ A deliberately small, maintained browser shell for one site:
 
 - **One job, done well.** A hardened WebView with a native chrome, not a general-purpose browser and not a scraper.
 - **No backend, no telemetry.** No analytics SDKs, no advertising, no tracking. The only outbound request the app makes on its own is an optional update check against this repository's public GitHub releases.
-- **No JavaScript bridge.** The site runs in the normal WebView sandbox. There is no `addJavascriptInterface`, no injected userscript and no response rewriting.
+- **No JavaScript bridge.** The site runs in the normal WebView sandbox. There is no `addJavascriptInterface`, no injected userscript and no response rewriting; the app lock only calls `pause()` on videos that the site is already playing, so nothing plays on behind the authentication screen.
 - **Least privilege.** `INTERNET` and `ACCESS_NETWORK_STATE`; `CAMERA`/`RECORD_AUDIO` are declared but requested only if the signed-in page asks to capture, one dialog at a time.
 
 ## Features
@@ -31,18 +31,19 @@ A deliberately small, maintained browser shell for one site:
 | Sessions | Persistent WebView cookie store and DOM storage; survives restarts |
 | Start page | Home or your followed cams (requires a signed-in session) |
 | Chat | Runs in the page; WebSocket transport |
-| Fullscreen | In-app immersive mode plus HTML5 native fullscreen via `WebChromeClient` |
+| Video fullscreen | The site's own HTML5 fullscreen through `WebChromeClient`, with its controls and orientation |
 | Rotation | Handled in place; the page is not reloaded |
 | Leaving the app | Home/Recents stop playback, remove the task and end the process; no background or small-window playback |
-| Back | Predictive back enabled; WebView history, immersive and video fullscreen take priority |
+| Back | Predictive back enabled; video fullscreen then WebView history take priority |
 | Display | Edge-to-edge, dark/light/system theme, own Material 3 palette |
 | Errors | Classified connection, timeout, TLS and HTTP failures with retry |
 | Privacy | One-tap deletion of cookies, cache, DOM storage and form data |
+| App lock | Optional PIN (4-8 digits) or biometrics with PIN fallback, automatic locking and hidden recent-apps thumbnail |
 | Updates | Optional check against GitHub releases with semantic-version comparison |
 
 ## Requirements
 
-- Android 8.0 (API 26) or newer; developed and tested against Android 17 (API 37)
+- Android 9 (API 28) or newer; developed and tested against Android 17 (API 37)
 - A current Android System WebView (the app reports the installed engine version in Settings)
 - No special hardware; the APK is architecture-independent (no native libraries), so it runs on ARM64, ARMv7 and x86_64
 
@@ -77,7 +78,9 @@ Honesty matters more than a feature checklist. Details and raw results: [docs/TE
 
 - Install, first-run disclaimer, launch (cold start ~0.7 s in the emulator)
 - Site loads and renders; Cloudflare challenge passes; title and history update
-- Immersive fullscreen and rotation without reload
+- Native HTML5 video fullscreen and rotation without reload
+- App lock: PIN creation and confirmation, wrong-PIN feedback, rate limiting with a growing delay, change and removal, automatic locking after 30 s, cold start, rotation, background return and the forgotten-PIN reset
+- Recent-apps thumbnail hidden while the lock is enabled
 - Offline detection and the classified error screen, then recovery via retry
 - Deleting browsing data (cookies/session gone, site asks for age confirmation again)
 - Dark and light theme, edge-to-edge insets
@@ -89,6 +92,8 @@ Honesty matters more than a feature checklist. Details and raw results: [docs/TE
 **Requires manual verification on a physical device (account or hardware dependent):**
 
 - Sign-in with a real account and session persistence across app restarts
+- Biometric unlock with an enrolled fingerprint or face (the emulator has none)
+- Live video playback being paused and resumed by the lock
 - Age verification (performed by the user; the app does not bypass it)
 - Live stream playback with sound, chat send/receive, broadcaster/camera flow
 - Predictive-back animation on gestural navigation
@@ -100,8 +105,10 @@ Honesty matters more than a feature checklist. Details and raw results: [docs/TE
 - No analytics, crash reporting, advertising or third-party SDKs.
 - No embedded credentials; nothing is sent anywhere except the site and the optional GitHub release check.
 - TLS and certificate validation are never disabled; certificate errors are surfaced and the connection is cancelled.
-- Only `chaturbate.com` and its subdomains load in-app; other links open in the system browser, non-HTTP(S) schemes are refused.
+- Only the site's own domain and its subdomains load in-app; other links open in the system browser, non-HTTP(S) schemes are refused. The allowlist lives in `web/SitePolicy.kt`.
 - Sessions live in the app-private WebView profile, protected by the Android app sandbox and file-based encryption; backups are disabled.
+- The optional app lock stores only a salted PBKDF2-HMAC-SHA256 verifier, encrypted with a key that never leaves the Android Keystore. The PIN itself is never stored or logged, the keypad is drawn in-app so no keyboard learns the digits, and failed attempts are rate limited persistently.
+- With the app lock enabled, the recent-apps snapshot is suppressed (`setRecentsScreenshotEnabled` on Android 13+, `FLAG_SECURE` before that) and the site is not composed at all before the first unlock of a process.
 - See [SECURITY.md](SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Known limitations
@@ -120,8 +127,11 @@ The site's own terms and the distribution implications are summarised in [docs/L
 
 - [x] 0.1.0-alpha: browser shell, hardened WebView, fullscreen, data deletion, update check, CI
 - [x] 0.1.1-alpha: supported-browser user agent, Home quits the app
-- [ ] 0.2.0: physical-device verification of login, playback and chat; start-page option
-- [ ] 0.3.0: accessibility pass, download handling decision, tablet/foldable layout
+- [x] 0.2.0-alpha: start-page option, project logo
+- [x] 0.2.1-alpha: logo across app and repository
+- [x] 0.3.0-alpha: app lock with PIN and biometrics, automatic locking, privacy hardening, native fullscreen only
+- [ ] 0.4.0: physical-device verification of login, playback, chat and biometrics; accessibility pass
+- [ ] 0.5.0: download handling decision, tablet/foldable layout
 - [ ] 0.9.0: release candidate with signed reproducible builds and a documented test matrix
 - [ ] 1.0.0: stable API/UX freeze, public release after explicit maintainer approval
 

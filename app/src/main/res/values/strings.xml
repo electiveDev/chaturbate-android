@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Chaturbate Unofficial</string>
+    <string name="app_name">CB View</string>
 
     <!-- First run disclaimer -->
     <string name="disclaimer_title">Unofficial third-party app</string>
-    <string name="disclaimer_point_affiliation">This app is an unofficial client for Chaturbate. It is not affiliated with, endorsed by, or connected to the website operator.</string>
+    <string name="disclaimer_point_affiliation">CB View is an unofficial client for Chaturbate. It is not affiliated with, endorsed by, or connected to the website operator.</string>
     <string name="disclaimer_point_adults">The website contains adult content. You must be at least 18 years old, or of legal age in your country, to continue.</string>
     <string name="disclaimer_point_content">All content is provided by the website. The app only displays the site and stores no content of its own.</string>
     <string name="disclaimer_point_terms">Your use of the website is governed by its own terms of service and privacy policy.</string>
@@ -163,7 +163,7 @@
     <!-- About -->
     <string name="about_title">About this app</string>
     <string name="about_logo_description">Project logo</string>
-    <string name="about_body">Unofficial, open-source client for Chaturbate, built with Android WebView. No analytics, no tracking, no advertising and no backend service. The app stores only local settings and the browser session of the site.</string>
+    <string name="about_body">CB View is an unofficial, open-source client for Chaturbate, built with Android WebView. No analytics, no tracking, no advertising and no backend service. The app stores only local settings and the browser session of the site.</string>
     <string name="about_legal_body">An independent, unofficial third-party project, not affiliated with, endorsed by or authorised by Chaturbate or its operator. All trademarks belong to their owners. The site\u2019s terms of service and privacy policy apply to your use of the website. Adult content is only available in countries and to persons where it is legal.</string>
     <string name="about_close">Close</string>
     <string name="about_licenses">Licenses</string>

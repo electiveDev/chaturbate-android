@@ -170,8 +170,8 @@ jobs:
             echo "    sha256sum -c \"$APK_NAME.sha256\""
             echo "    adb install -r \"$APK_NAME\""
             echo ""
-            echo "Unofficial third-party client for Chaturbate. It is not affiliated with,"
-            echo "endorsed by or authorised by the site operator. 18+ only."
+            echo "CB View is an unofficial third-party client for Chaturbate. It is not"
+            echo "affiliated with, endorsed by or authorised by the site operator. 18+ only."
           } >> release-notes.md
 
       - name: Create GitHub release

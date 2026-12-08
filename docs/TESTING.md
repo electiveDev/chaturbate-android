@@ -105,6 +105,41 @@ tests.
 
 Fixtures are served through `WebViewAssetLoader` under `https://appassets.androidplatform.net/`; the test clip lives in `app/src/debug/assets` and is excluded from release builds. No test contacts the live site.
 
+## What is verified, and what still needs a phone
+
+Moved here from the README so the user-facing page stays readable. The detailed
+tables follow below.
+
+**Verified on an Android 17 emulator (Pixel 10a profile, WebView 145):**
+
+- Install, first-run disclaimer, launch (cold start ~0.7 s in the emulator)
+- Site loads and renders; Cloudflare challenge passes; title and history update
+- Native HTML5 video fullscreen and rotation without reload
+- App lock: PIN creation and confirmation, wrong-PIN feedback, rate limiting with a growing delay, change and removal, automatic locking after 30 s, cold start, rotation, background return and the forgotten-PIN reset
+- Recent-apps thumbnail hidden while the lock is enabled
+- Offline detection and the classified error screen, then recovery via retry
+- Deleting browsing data (cookies/session gone, site asks for age confirmation again)
+- Dark and light theme, edge-to-edge insets
+- Engine capabilities: MediaSource, H.264/AAC via MSE, native HLS `canPlayType`, WebRTC, WebSocket, WebGL, IndexedDB, DOM storage
+- Real H.264/AAC decode from a local fixture, including decoded audio frames
+- Cookie and `localStorage` persistence across WebView recreation
+- Release APK installs, runs in its production configuration, and is `apksigner`-verified
+
+**Requires manual verification on a physical device (account or hardware dependent):**
+
+- Sign-in with a real account and session persistence across app restarts
+- Biometric unlock with an enrolled fingerprint or face (the emulator has none)
+- Live video playback being paused and resumed by the lock
+- Age verification (performed by the user; the app does not bypass it)
+- Live stream playback with sound, chat send/receive, broadcaster/camera flow
+- Predictive-back animation on gestural navigation
+- Battery and thermal behaviour under sustained playback
+- Update check against a real published release
+
+Biometric unlock and the update check against a published release have since been
+exercised separately on a physical Pixel 10a and in an end-to-end update run; the
+other items on the list are still open.
+
 ## Manual checks performed on the emulator
 
 | Check | Result |

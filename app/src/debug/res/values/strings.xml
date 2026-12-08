@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug build only: makes the two installed variants distinguishable. -->
 <resources>
-    <string name="app_name" translatable="false">Chaturbate Unofficial (Debug)</string>
+    <string name="app_name" translatable="false">CB View (Debug)</string>
 </resources>

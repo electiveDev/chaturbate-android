@@ -12,6 +12,21 @@ All notable changes to this project are documented here. The format follows
 - Download handling decision and tablet/foldable layout
 - Accessibility sweep (TalkBack labels, large font, high contrast)
 
+## [0.4.2-alpha] - 2026-12-08
+
+### Meet CB View!
+
+Same app, new name.
+
+- The app is now called CB View.
+- Cleaner, easier-to-read documentation.
+- New installation guide.
+
+Update normally to keep your existing settings, app lock and login session. No
+reinstall required.
+
+CB View is still in alpha development.
+
 ## [0.4.1-alpha] - 2026-12-08
 
 Security hardening of the app lock, the forgotten-PIN reset and the browsing-data
@@ -322,7 +337,8 @@ First internal alpha. Installable, signed APK for manual testing.
 - Downloads are not implemented
 - Battery and thermal behaviour are unmeasured on real hardware
 
-[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.4.1-alpha...HEAD
+[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.4.2-alpha...HEAD
+[0.4.2-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.4.0-alpha
 [0.3.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.3.1-alpha

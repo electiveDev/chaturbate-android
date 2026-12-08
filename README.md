@@ -131,6 +131,7 @@ The site's own terms and the distribution implications are summarised in [docs/L
 - [x] 0.3.0-alpha: app lock with PIN and biometrics, automatic locking, privacy hardening, native fullscreen only
 - [x] 0.3.1-alpha: biometric enrolment fix, debug-only biometric diagnostics, keystore regression tests
 - [x] 0.4.0-alpha: fail-closed navigation policy, monotonic lock timing, updater reliability, runtime-permission fixes, licensing and release-workflow hardening
+- [x] 0.4.1-alpha: device-credential-gated PIN recovery, quiesced browsing-data deletion, validated renderer recreation, persisted legacy lockout migration
 - [ ] 0.4.0: physical-device verification of login, playback, chat and biometrics; accessibility pass
 - [ ] 0.5.0: download handling decision, tablet/foldable layout
 - [ ] 0.9.0: release candidate with signed reproducible builds and a documented test matrix

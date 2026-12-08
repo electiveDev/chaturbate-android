@@ -72,6 +72,7 @@
     <string name="settings_clear_data_confirm_title">Delete browsing data?</string>
     <string name="settings_clear_data_confirm_message">Cookies, sessions, cache and local storage will be deleted and the site will be reloaded. This cannot be undone.</string>
     <string name="settings_clear_data_done">Browsing data deleted</string>
+    <string name="settings_clear_data_failed">Browsing data could not be deleted completely; nothing was removed. Try again or clear the app data in system settings.</string>
     <string name="settings_system_storage">Open system storage settings</string>
     <string name="settings_system_storage_summary">Removes service workers and other data the web engine keeps in its own profile.</string>
     <string name="settings_section_updates">Updates</string>
@@ -105,6 +106,11 @@
     <string name="lock_recovery_title">Forgotten PIN</string>
     <string name="lock_recovery_body">There is no PIN recovery, because a recovery path would weaken the lock. To use the app again, delete the app data: the PIN, all settings, cookies and the signed-in session. You will have to sign in again.</string>
     <string name="lock_recovery_confirm">Delete app data</string>
+    <string name="lock_recovery_failed">The browsing data could not be deleted safely, so nothing was changed and the app stays locked. Try again, or clear the app data in system settings.</string>
+    <string name="lock_recovery_device_auth_title">Confirm it is you</string>
+    <string name="lock_recovery_device_auth_body">Your device screen lock, PIN or biometrics are required before the app data can be deleted.</string>
+    <string name="lock_recovery_type_delete">This device has no screen lock, so type DELETE to confirm:</string>
+    <string name="lock_recovery_delete_label">DELETE</string>
 
     <!-- PIN entry -->
     <string name="pin_create_title">Create a PIN</string>

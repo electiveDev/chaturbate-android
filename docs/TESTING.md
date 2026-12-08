@@ -21,11 +21,69 @@ The emulator is not a substitute for a phone: no real camera, no sustained therm
 :app:connectedDebugAndroidTest  29 tests, 0 failures
 ```
 
+### 0.4.1-alpha validation
+
+```text
+:app:testDebugUnitTest          151 tests, 0 failures
+:app:lintDebug                  16 warnings, 0 errors (unchanged baseline)
+:app:assembleRelease            BUILD SUCCESSFUL, signed universal APK
+:app:connectedDebugAndroidTest  31 tests, 30 passed, 1 flake (passed on rerun)
+```
+
+Device regression on the Pixel 10a API 37 emulator with the debug build:
+
+- forgotten-PIN recovery, both branches: device credential (cancel, wrong PIN,
+  correct PIN) and typed `DELETE`; cancel and failure left the PIN verifier, the
+  settings and the cookies untouched, the correct credential wiped them and ended
+  the process;
+- settings-screen wipe: cookies deleted, start page reloaded, JavaScript timers
+  firing again and script-driven navigation allowed afterwards;
+- renderer crash: the WebView was recreated and reloaded through the validated-URL
+  path, with a new renderer process and no crash;
+- lockout: monotonic countdown, persistence across restarts and immunity to
+  wall-clock changes re-verified;
+- no `FATAL EXCEPTION` or `ANR` for the app or WebView in logcat; rotation kept the
+  process and the page intact; Home still ends the process by design.
+
+**Non-reproducible instrumentation failure.** On the first run after boot,
+`WebEngineCapabilitiesTest.reportsMediaAndWebRtcCapabilities` failed once with
+"WebView did not answer" (a 10 s timeout waiting for the capability probe). The
+same class passed immediately when rerun against the unchanged build, and the
+failure did not recur, so it is recorded as an environment flake of the
+first-shot WebView start-up, not as a product defect. It is not suppressed: the
+test still fails the suite if the WebView does not answer.
+
 New in 0.4.0-alpha: regression tests for the fail-closed URL policy (backslashes,
 userinfo, IDN, malformed authorities), the monotonic PIN lockout across restarts and
 reboots, permission consent while locked, the three permission dialog titles, the
 updater's cancellation, cool-down, release-URL and HTTP-error handling, and the
 packaged license assets.
+
+Added after the Sunfire review of 2026-12-08: the lockout clock ignores the wall clock
+entirely and, when the boot identity is unknown, restarts the bounded wait on a
+process-local monotonic anchor (`LockoutClockTest`: unknown boot with and without a
+process anchor, elapsed going backwards, bounded result, reboot, re-anchor), and the
+recovery gate (`RecoveryPolicyTest`: device credential required on secure devices,
+exact `DELETE` confirmation otherwise, everything else cancels). The instrumentation
+suite covers the same lockout cases through `AppLockStore` across process restarts,
+including the unknown-boot path.
+
+Also covered: the browsing-data wipe decision and fail-closed confirmation rule
+(`BrowserDataWipeTest`: WebKit vs framework path selection, WebKit/cookie callback
+timeouts, thrown exceptions, and the `removeAllCookies` `false`-means-none-removed
+semantics). The recovery prompt uses `DEVICE_CREDENTIAL` only on API 30+ with no
+custom negative button, because `PromptInfo.Builder.build()` rejects that combination.
+
+Added with the hardening pass of 2026-12-08: the navigation gate that refuses every
+frame while a wipe runs (`WipeQuiescenceTest`), the remembered-URL validation used
+when a WebView is recreated after a renderer crash (`SitePolicyTest`: allowed URL,
+cleartext upgrade, off-site host, blocked schemes, malformed authority, default
+fallback), the migrated wall-clock lockout anchor failing closed on every boot
+identity (`LockoutClockTest`), and the persisted legacy migration surviving a
+process restart with the correct PIN still refused (`AppLockStoreTest`). The
+quiescence itself cannot be asserted in a JVM test: it needs a live WebView, and
+requests already in flight cannot be cancelled through public APIs
+(docs/LIMITATIONS.md).
 
 Instrumentation tests:
 

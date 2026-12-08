@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +47,8 @@ import io.github.electivedev.chaturbateandroid.security.BiometricCancelReason
 import io.github.electivedev.chaturbateandroid.security.BiometricStatus
 import io.github.electivedev.chaturbateandroid.security.BiometricUnlock
 import io.github.electivedev.chaturbateandroid.security.PinPolicy
+import io.github.electivedev.chaturbateandroid.security.RecoveryAuthenticator
+import io.github.electivedev.chaturbateandroid.security.RecoveryPolicy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -58,6 +61,7 @@ import kotlinx.coroutines.launch
 fun LockScreen(
     store: AppLockStore,
     biometric: BiometricUnlock,
+    recovery: RecoveryAuthenticator,
     onUnlocked: () -> Unit,
     onResetRequested: () -> Unit,
 ) {
@@ -71,6 +75,8 @@ fun LockScreen(
     var lockoutRemaining by remember { mutableLongStateOf(store.remainingLockoutMs()) }
     var biometricStatus by remember { mutableStateOf(BiometricStatus.UNAVAILABLE) }
     var showRecovery by remember { mutableStateOf(false) }
+    var recoveryAuthenticating by remember { mutableStateOf(false) }
+    var typedConfirmation by remember { mutableStateOf("") }
 
     val pinLength = store.pinLength
     val lockedOut = lockoutRemaining > 0
@@ -95,7 +101,7 @@ fun LockScreen(
 
     // Countdown only while a lockout is actually pending: the effect is keyed on
     // the persisted failure counters and stops as soon as the deadline passes (R3).
-    LaunchedEffect(store.failures, store.lastFailureAt) {
+    LaunchedEffect(store.failures, store.lastFailureElapsed) {
         while (true) {
             val remaining = store.remainingLockoutMs()
             lockoutRemaining = remaining
@@ -245,7 +251,13 @@ fun LockScreen(
             )
 
             Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
-            TextButton(onClick = { showRecovery = true }) {
+            TextButton(
+                onClick = {
+                    typedConfirmation = ""
+                    recoveryAuthenticating = false
+                    showRecovery = true
+                },
+            ) {
                 Text(stringResource(R.string.lock_forgot))
             }
         }
@@ -253,26 +265,76 @@ fun LockScreen(
     }
 
     if (showRecovery) {
-        AlertDialog(
-            onDismissRequest = { showRecovery = false },
-            title = { Text(stringResource(R.string.lock_recovery_title)) },
-            text = { Text(stringResource(R.string.lock_recovery_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showRecovery = false
-                        onResetRequested()
-                    },
-                ) {
-                    Text(stringResource(R.string.lock_recovery_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRecovery = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+        // Destructive recovery is gated: on a device with a screen lock the OS
+        // credential is required first; without one the user must type DELETE.
+        // Cancelling or a failed authentication dismisses the dialog and touches
+        // nothing.
+        if (RecoveryPolicy.requiresDeviceCredential(recovery.isDeviceSecure)) {
+            AlertDialog(
+                onDismissRequest = { if (!recoveryAuthenticating) showRecovery = false },
+                title = { Text(stringResource(R.string.lock_recovery_device_auth_title)) },
+                text = { Text(stringResource(R.string.lock_recovery_device_auth_body)) },
+                confirmButton = {
+                    TextButton(
+                        enabled = !recoveryAuthenticating,
+                        onClick = {
+                            if (recoveryAuthenticating) return@TextButton
+                            recoveryAuthenticating = true
+                            recovery.authenticate { ok ->
+                                recoveryAuthenticating = false
+                                showRecovery = false
+                                if (ok) onResetRequested()
+                            }
+                        },
+                    ) {
+                        Text(stringResource(R.string.lock_recovery_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !recoveryAuthenticating,
+                        onClick = { showRecovery = false },
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showRecovery = false },
+                title = { Text(stringResource(R.string.lock_recovery_title)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.lock_recovery_body))
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.lock_recovery_type_delete))
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = typedConfirmation,
+                            onValueChange = { typedConfirmation = it },
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.lock_recovery_delete_label)) },
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = RecoveryPolicy.isDeleteConfirmationValid(typedConfirmation),
+                        onClick = {
+                            showRecovery = false
+                            onResetRequested()
+                        },
+                    ) {
+                        Text(stringResource(R.string.lock_recovery_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRecovery = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
+            )
+        }
     }
 }
 

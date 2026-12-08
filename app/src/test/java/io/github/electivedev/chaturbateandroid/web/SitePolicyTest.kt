@@ -174,4 +174,51 @@ class SitePolicyTest {
         val url = "https://chaturbate.com/search/?q=test#top"
         assertEquals(UrlDecision.Load(url), SitePolicy.decide(url))
     }
+
+    @Test
+    fun loadOrDefaultKeepsAnAllowedUrl() {
+        assertEquals(
+            "https://chaturbate.com/rooms/example/",
+            SitePolicy.loadOrDefault("https://chaturbate.com/rooms/example/", "https://fallback.example/"),
+        )
+    }
+
+    @Test
+    fun loadOrDefaultUpgradesCleartextLikeTheNavigationPolicy() {
+        assertEquals(
+            "https://chaturbate.com/followed-cams/",
+            SitePolicy.loadOrDefault("http://chaturbate.com/followed-cams/", "https://fallback.example/"),
+        )
+    }
+
+    @Test
+    fun loadOrDefaultReplacesOffSiteUrlsWithTheFallback() {
+        val fallback = "https://chaturbate.com/"
+        assertEquals(fallback, SitePolicy.loadOrDefault("https://evil.example/", fallback))
+        assertEquals(fallback, SitePolicy.loadOrDefault("https://chaturbate.com.evil.example/", fallback))
+    }
+
+    @Test
+    fun loadOrDefaultReplacesBlockedAndMalformedUrlsWithTheFallback() {
+        val fallback = "https://chaturbate.com/"
+        for (candidate in listOf(
+            null,
+            "",
+            "   ",
+            "javascript:alert(1)",
+            "intent://chaturbate.com/#Intent;end",
+            "file:///sdcard/secret.html",
+            "https://chaturbate.com\\@evil.example/",
+            "https://user@chaturbate.com/",
+            "not a url",
+        )) {
+            assertEquals("candidate <$candidate>", fallback, SitePolicy.loadOrDefault(candidate, fallback))
+        }
+    }
+
+    @Test
+    fun loadOrDefaultFallsBackToTheSiteHomeByDefault() {
+        assertEquals(SitePolicy.HOME_URL, SitePolicy.loadOrDefault("https://evil.example/"))
+        assertEquals(SitePolicy.HOME_URL, SitePolicy.loadOrDefault(null))
+    }
 }

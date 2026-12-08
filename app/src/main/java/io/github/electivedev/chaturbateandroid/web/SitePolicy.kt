@@ -66,6 +66,18 @@ object SitePolicy {
     }
 
     /**
+     * The URL to actually load for a remembered or restored value.
+     *
+     * Anything that is not a plain in-app load - a blocked scheme, an off-site
+     * host, a malformed authority - yields [fallback] instead. Used for values
+     * that come back from page callbacks (renderer recreation, process death),
+     * so a re-created WebView can never load a URL the navigation policy would
+     * have refused.
+     */
+    fun loadOrDefault(rawUrl: String?, fallback: String = HOME_URL): String =
+        (decide(rawUrl) as? UrlDecision.Load)?.url ?: fallback
+
+    /**
      * Host of an already validated HTTP(S) URL, or null when it cannot be
      * trusted. Used for the page's camera/microphone origin check.
      */

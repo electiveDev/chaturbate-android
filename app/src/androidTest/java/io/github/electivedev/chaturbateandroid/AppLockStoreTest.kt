@@ -82,53 +82,74 @@ class AppLockStoreTest {
     @Test
     fun failureCounterSurvivesANewInstance() = runBlocking {
         store.setPin("4821")
-        repeat(5) { store.recordFailure(now = 1_000L, elapsedNow = 1_000L, bootNow = 1) }
+        repeat(5) { store.recordFailure(elapsedNow = 1_000L, bootNow = 1) }
 
         val reopened = AppLockStore(context, PREFS)
 
         assertEquals(5, reopened.failures)
         assertEquals(
             30_000L,
-            reopened.remainingLockoutMs(now = 1_000L, elapsedNow = 1_000L, bootNow = 1),
+            reopened.remainingLockoutMs(elapsedNow = 1_000L, bootNow = 1),
         )
     }
 
     @Test
-    fun rebootRestartsWithAFullWaitInsteadOfTrustingTheWallClock() = runBlocking {
+    fun rebootRestartsWithAFullWaitAndThenCountsDownMonotonically() = runBlocking {
         store.setPin("4821")
         repeat(5) {
-            store.recordFailure(now = 1_000L, elapsedNow = 5_000L, bootNow = 1)
+            store.recordFailure(elapsedNow = 5_000L, bootNow = 1)
         }
         val reopened = AppLockStore(context, PREFS)
 
-        // A day later, new boot: the wall clock must not shorten the lockout.
+        // New boot: the persisted anchor belongs to another boot, so the bounded wait
+        // restarts in full. No wall clock is involved at any point.
         assertEquals(
             30_000L,
-            reopened.remainingLockoutMs(now = 86_401_000L, elapsedNow = 1_000L, bootNow = 2),
+            reopened.remainingLockoutMs(elapsedNow = 1_000L, bootNow = 2),
         )
 
-        reopened.reconcileLockoutClock(now = 86_401_000L, elapsedNow = 1_000L, bootNow = 2)
+        reopened.reconcileLockoutClock(elapsedNow = 1_000L, bootNow = 2)
         assertEquals(
             30_000L,
-            reopened.remainingLockoutMs(now = 86_401_000L, elapsedNow = 1_000L, bootNow = 2),
+            reopened.remainingLockoutMs(elapsedNow = 1_000L, bootNow = 2),
         )
         // From the re-anchor on, the wait ends monotonically like within any boot.
         assertEquals(
             20_000L,
-            reopened.remainingLockoutMs(now = 86_401_000L, elapsedNow = 11_000L, bootNow = 2),
+            reopened.remainingLockoutMs(elapsedNow = 11_000L, bootNow = 2),
         )
+    }
+
+    @Test
+    fun unknownBootIdentityRestartsTheBoundedWaitOnAProcessLocalAnchor() = runBlocking {
+        store.setPin("4821")
+        repeat(5) { store.recordFailure(elapsedNow = 5_000L, bootNow = -1) }
+        val reopened = AppLockStore(context, PREFS)
+
+        // Boot counter unavailable: an anchor persisted by another process cannot be
+        // measured monotonically, so a fresh process restarts the full bounded wait.
+        assertEquals(
+            30_000L,
+            reopened.remainingLockoutMs(elapsedNow = 60_000L, bootNow = -1),
+        )
+
+        reopened.reconcileLockoutClock(elapsedNow = 60_000L, bootNow = -1)
+        // Inside the running process the countdown then completes normally.
+        assertEquals(30_000L, reopened.remainingLockoutMs(elapsedNow = 60_000L, bootNow = -1))
+        assertEquals(20_000L, reopened.remainingLockoutMs(elapsedNow = 70_000L, bootNow = -1))
+        assertEquals(0L, reopened.remainingLockoutMs(elapsedNow = 90_000L, bootNow = -1))
     }
 
     @Test
     fun successResetsTheFailureCounter() = runBlocking {
         store.setPin("4821")
-        repeat(6) { store.recordFailure(now = 1_000L, elapsedNow = 1_000L, bootNow = 1) }
+        repeat(6) { store.recordFailure(elapsedNow = 1_000L, bootNow = 1) }
 
         store.verifyPin("4821")
         store.resetFailures()
 
         assertEquals(0, store.failures)
-        assertEquals(0L, store.remainingLockoutMs(now = 1_000L, elapsedNow = 1_000L, bootNow = 1))
+        assertEquals(0L, store.remainingLockoutMs(elapsedNow = 1_000L, bootNow = 1))
     }
 
     @Test
@@ -152,6 +173,37 @@ class AppLockStoreTest {
         assertEquals(6, store.pinLength)
         assertTrue(store.verifyPin("907513"))
         assertFalse(store.verifyPin("4821"))
+    }
+
+    @Test
+    fun legacyWallClockAnchorIsMigratedPersistentlyAndSurvivesARestart() = runBlocking {
+        store.setPin("4821")
+        store.enable(AppLockMode.PIN)
+
+        // The state the previous app version leaves behind: a wall-clock anchor and
+        // a failure counter, but no monotonic keys. The key names are the private
+        // constants of AppLockStore.
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("last_failure_at", 1_700_000_000_000L)
+            .putInt("failures", 6)
+            .remove("last_failure_elapsed")
+            .remove("failure_boot")
+            .commit()
+
+        val migrated = AppLockStore(context, PREFS)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        // The migration is persisted, not just remembered in memory.
+        assertTrue(prefs.getLong("last_failure_elapsed", 0L) > 0L)
+        assertEquals(-1, prefs.getInt("failure_boot", Int.MIN_VALUE))
+        assertFalse(prefs.contains("last_failure_at"))
+        assertEquals(6, migrated.failures)
+
+        // A process restart (a new instance) must still be locked out in full, and
+        // the correct PIN must not be accepted while that wait runs.
+        val restarted = AppLockStore(context, PREFS)
+        assertTrue(restarted.remainingLockoutMs() > 0L)
+        assertFalse(restarted.verifyPin("4821"))
     }
 
     private companion object {

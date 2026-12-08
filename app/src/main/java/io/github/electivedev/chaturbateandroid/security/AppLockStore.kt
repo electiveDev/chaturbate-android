@@ -82,15 +82,19 @@ class AppLockStore(
     var failures: Int by mutableIntStateOf(prefs.getInt(KEY_FAILURES, 0))
         private set
 
-    /** Persisted timestamp of the last failed attempt. */
-    var lastFailureAt: Long by mutableLongStateOf(prefs.getLong(KEY_LAST_FAILURE, 0L))
+    /** Monotonic time of the last failed attempt, valid within its boot. Observable. */
+    var lastFailureElapsed: Long by mutableLongStateOf(loadLastFailureElapsed())
         private set
 
-    /** Monotonic time of the last failed attempt, valid within its boot. */
-    private var lastFailureElapsed: Long = prefs.getLong(KEY_LAST_FAILURE_ELAPSED, 0L)
-
     /** Boot counter the failure belongs to, -1 when unknown. */
-    private var failureBoot: Int = prefs.getInt(KEY_FAILURE_BOOT, -1)
+    private var failureBoot: Int = loadFailureBoot()
+
+    /**
+     * Process-local monotonic anchor used when the boot identity cannot be
+     * established across process restarts. Null until the first failure or the
+     * first reconcile of this process.
+     */
+    private var processAnchorElapsed: Long? = null
 
     /** The boot never changes while this process lives; read it once. */
     private val processBootCount: Int by lazy {
@@ -99,49 +103,81 @@ class AppLockStore(
         }.getOrDefault(-1)
     }
 
+    init {
+        // Legacy anchors stored only the wall clock. Their boot identity is unknown,
+        // so they are turned into an unknown-boot monotonic anchor (conservative full
+        // wait), and the wall-clock key is dropped: it must never drive lockout expiry.
+        //
+        // The migrated anchor is persisted immediately. Remembering it only in memory
+        // would lose it on a force-stop: the next process would then read no anchor
+        // at all, and the lockout gate would pass while the persisted failure counter
+        // still demands a wait, giving one unthrottled PIN attempt. Persisting
+        // (elapsedAt = 1, boot = -1) keeps every LockoutClock branch on "unknown boot",
+        // which re-imposes the full bounded delay after any restart.
+        if (lastFailureElapsed <= 0L && prefs.getLong(KEY_LAST_FAILURE_LEGACY, 0L) > 0L) {
+            lastFailureElapsed = MIGRATED_ANCHOR_ELAPSED
+            failureBoot = UNKNOWN_BOOT
+            prefs.edit {
+                putLong(KEY_LAST_FAILURE_ELAPSED, MIGRATED_ANCHOR_ELAPSED)
+                putInt(KEY_FAILURE_BOOT, UNKNOWN_BOOT)
+                remove(KEY_LAST_FAILURE_LEGACY)
+            }
+        }
+    }
+
+    private fun loadLastFailureElapsed(): Long = prefs.getLong(KEY_LAST_FAILURE_ELAPSED, 0L)
+
+    private fun loadFailureBoot(): Int = prefs.getInt(KEY_FAILURE_BOOT, -1)
+
     val isEnabled: Boolean get() = mode != AppLockMode.DISABLED
 
     val hasPin: Boolean get() = hasPinConfigured
 
     fun remainingLockoutMs(
-        now: Long = System.currentTimeMillis(),
         elapsedNow: Long = SystemClock.elapsedRealtime(),
         bootNow: Int = processBootCount,
     ): Long = LockoutClock.remainingMs(
         anchor = anchor(),
         delayMs = LockoutPolicy.delayFor(failures),
-        nowWall = now,
         nowElapsed = elapsedNow,
         bootNow = bootNow,
+        processAnchorElapsed = processAnchorElapsed,
     )
 
     /**
-     * A failure recorded in an earlier boot cannot be measured monotonically any
-     * more. Restart the wait once at the current boot instead of trusting a wall
-     * clock the user can set, so the lockout can neither be skipped nor last forever.
+     * Called once per process. A failure recorded in an earlier boot cannot be
+     * measured monotonically any more, so the bounded wait is restarted once at the
+     * current boot. When the boot identity cannot be established at all, the wait is
+     * restarted on a process-local monotonic anchor instead; the wall clock is never
+     * consulted, so the lockout can neither be skipped nor last forever.
      */
     fun reconcileLockoutClock(
-        now: Long = System.currentTimeMillis(),
         elapsedNow: Long = SystemClock.elapsedRealtime(),
         bootNow: Int = processBootCount,
     ) {
-        if (lastFailureAt <= 0L) return
+        if (lastFailureElapsed <= 0L) return
         if (LockoutPolicy.delayFor(failures) <= 0L) return
         val current = anchor()
-        if (!LockoutClock.needsReanchor(current, bootNow)) return
-        val updated = LockoutClock.reanchor(current, now, elapsedNow, bootNow)
-        lastFailureAt = updated.wallAt
-        lastFailureElapsed = updated.elapsedAt
-        failureBoot = updated.boot
-        prefs.edit {
-            putLong(KEY_LAST_FAILURE, updated.wallAt)
-            putLong(KEY_LAST_FAILURE_ELAPSED, updated.elapsedAt)
-            putInt(KEY_FAILURE_BOOT, updated.boot)
+        if (LockoutClock.needsReanchor(current, bootNow)) {
+            val updated = LockoutClock.reanchor(current, elapsedNow, bootNow)
+            persistAnchor(updated)
+        } else if (current.boot < 0 || bootNow < 0) {
+            if (processAnchorElapsed == null) processAnchorElapsed = elapsedNow
         }
     }
 
     private fun anchor(): LockoutAnchor =
-        LockoutAnchor(failures, lastFailureAt, lastFailureElapsed, failureBoot)
+        LockoutAnchor(failures, lastFailureElapsed, failureBoot)
+
+    private fun persistAnchor(anchor: LockoutAnchor) {
+        lastFailureElapsed = anchor.elapsedAt
+        failureBoot = anchor.boot
+        prefs.edit {
+            putLong(KEY_LAST_FAILURE_ELAPSED, anchor.elapsedAt)
+            putInt(KEY_FAILURE_BOOT, anchor.boot)
+            remove(KEY_LAST_FAILURE_LEGACY)
+        }
+    }
 
 
     /**
@@ -215,9 +251,9 @@ class AppLockStore(
             putString(KEY_MODE, AppLockMode.DISABLED.name)
             remove(KEY_PIN)
             remove(KEY_FAILURES)
-            remove(KEY_LAST_FAILURE)
             remove(KEY_LAST_FAILURE_ELAPSED)
             remove(KEY_FAILURE_BOOT)
+            remove(KEY_LAST_FAILURE_LEGACY)
         }
         synchronized(verifierLock) {
             verifier = null
@@ -227,38 +263,43 @@ class AppLockStore(
         hasPinConfigured = false
         verifierUnreadable = false
         mode = AppLockMode.DISABLED
+        failures = 0
+        lastFailureElapsed = 0L
+        failureBoot = -1
+        processAnchorElapsed = null
         KeystoreVault.deleteKey()
     }
 
     fun recordFailure(
-        now: Long = System.currentTimeMillis(),
         elapsedNow: Long = SystemClock.elapsedRealtime(),
         bootNow: Int = processBootCount,
     ) {
         val next = failures + 1
         prefs.edit {
             putInt(KEY_FAILURES, next)
-            putLong(KEY_LAST_FAILURE, now)
             putLong(KEY_LAST_FAILURE_ELAPSED, elapsedNow)
             putInt(KEY_FAILURE_BOOT, bootNow)
+            remove(KEY_LAST_FAILURE_LEGACY)
         }
         failures = next
-        lastFailureAt = now
         lastFailureElapsed = elapsedNow
         failureBoot = bootNow
+        // Within this process the wait counts down from this anchor even when the
+        // boot identity is unknown.
+        processAnchorElapsed = elapsedNow
     }
 
     fun resetFailures() {
         prefs.edit {
             remove(KEY_FAILURES)
-            remove(KEY_LAST_FAILURE)
             remove(KEY_LAST_FAILURE_ELAPSED)
             remove(KEY_FAILURE_BOOT)
+            remove(KEY_LAST_FAILURE_LEGACY)
         }
         failures = 0
-        lastFailureAt = 0L
         lastFailureElapsed = 0L
         failureBoot = -1
+        processAnchorElapsed = null
     }
 
     /** Removes every trace of the lock, including the keystore key. */
@@ -274,9 +315,9 @@ class AppLockStore(
         pinLength = 0
         hasPinConfigured = false
         failures = 0
-        lastFailureAt = 0L
         lastFailureElapsed = 0L
         failureBoot = -1
+        processAnchorElapsed = null
     }
 
     /** Reads the sealed verifier once. Callers must be off the main thread. */
@@ -323,8 +364,19 @@ class AppLockStore(
         const val KEY_AUTO_LOCK = "auto_lock"
         const val KEY_PIN = "pin_verifier"
         private const val KEY_FAILURES = "failures"
-        private const val KEY_LAST_FAILURE = "last_failure_at"
         private const val KEY_LAST_FAILURE_ELAPSED = "last_failure_elapsed"
         private const val KEY_FAILURE_BOOT = "failure_boot"
+
+        /** Wall-clock key written by older versions; read once for migration, never used. */
+        private const val KEY_LAST_FAILURE_LEGACY = "last_failure_at"
+
+        /** Boot counter value meaning "this anchor's boot is unknown". */
+        private const val UNKNOWN_BOOT = -1
+
+        /**
+         * Anchor written for a migrated wall-clock failure: a positive value (so the
+         * anchor exists and fails closed) that belongs to no measurable boot.
+         */
+        private const val MIGRATED_ANCHOR_ELAPSED = 1L
     }
 }

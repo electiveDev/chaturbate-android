@@ -1,26 +1,36 @@
 package io.github.electivedev.chaturbateandroid
 
+import android.app.KeyguardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import io.github.electivedev.chaturbateandroid.data.AppSettings
-import io.github.electivedev.chaturbateandroid.data.BrowserDataCleaner
 import io.github.electivedev.chaturbateandroid.security.AppLock
 import io.github.electivedev.chaturbateandroid.security.AppLockStore
 import io.github.electivedev.chaturbateandroid.security.BiometricUnlock
 import io.github.electivedev.chaturbateandroid.security.KeystoreVault
 import io.github.electivedev.chaturbateandroid.security.LockController
+import io.github.electivedev.chaturbateandroid.security.RecoveryAuthenticator
 import io.github.electivedev.chaturbateandroid.ui.AppRoot
 import io.github.electivedev.chaturbateandroid.ui.MessageBus
 import io.github.electivedev.chaturbateandroid.ui.theme.ChaturbateAndroidTheme
 import io.github.electivedev.chaturbateandroid.web.BrowserController
 import io.github.electivedev.chaturbateandroid.web.BrowserNotice
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-class MainActivity : FragmentActivity() {
+class MainActivity : FragmentActivity(), RecoveryAuthenticator {
 
     private lateinit var settings: AppSettings
     private lateinit var controller: BrowserController
@@ -37,6 +47,88 @@ class MainActivity : FragmentActivity() {
 
     /** Set when the user leaves with Home/Recents: the task and process end. */
     private var quitRequested = false
+
+    /**
+     * Set while the destructive recovery runs: the lock overlay and the
+     * recents-thumbnail suppression stay in place until the task is gone, so no
+     * page content can appear or be captured during the wipe.
+     */
+    private var terminating = false
+
+    private val keyguardManager: KeyguardManager? by lazy {
+        getSystemService(KeyguardManager::class.java)
+    }
+
+    private var pendingRecoveryResult: ((Boolean) -> Unit)? = null
+
+    private val confirmCredentialLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val pending = pendingRecoveryResult
+            pendingRecoveryResult = null
+            pending?.invoke(result.resultCode == RESULT_OK)
+        }
+
+    override val isDeviceSecure: Boolean
+        get() = keyguardManager?.isDeviceSecure == true
+
+    /**
+     * Asks the operating system to authenticate the device owner before the
+     * destructive recovery may run. Only a successful authentication reports true;
+     * cancellation and every error report false, and the caller must then leave all
+     * data untouched.
+     */
+    override fun authenticate(onResult: (Boolean) -> Unit) {
+        if (!isDeviceSecure) {
+            // No screen lock configured: nothing to ask the OS for.
+            onResult(false)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val prompt = BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(
+                        result: BiometricPrompt.AuthenticationResult,
+                    ) {
+                        onResult(true)
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        onResult(false)
+                    }
+                },
+            )
+            // DEVICE_CREDENTIAL only: PromptInfo.Builder.build() throws
+            // IllegalArgumentException when a custom negative button is combined
+            // with DEVICE_CREDENTIAL (the framework rejects it whenever a device
+            // credential is allowed), so no negative button is set here. The
+            // system credential screen provides its own cancel, which surfaces as
+            // an authentication error and reports false.
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.lock_recovery_device_auth_title))
+                .setSubtitle(getString(R.string.lock_recovery_device_auth_body))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build()
+            prompt.authenticate(info)
+        } else {
+            // API 28-29: BiometricPrompt cannot ask for the device credential yet.
+            val intent = keyguardManager?.createConfirmDeviceCredentialIntent(
+                getString(R.string.lock_recovery_device_auth_title),
+                getString(R.string.lock_recovery_device_auth_body),
+            )
+            if (intent == null) {
+                onResult(false)
+                return
+            }
+            pendingRecoveryResult = onResult
+            runCatching { confirmCredentialLauncher.launch(intent) }
+                .onFailure {
+                    pendingRecoveryResult = null
+                    onResult(false)
+                }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -71,6 +163,7 @@ class MainActivity : FragmentActivity() {
                     lockStore = lockStore,
                     lockController = lockController,
                     biometric = biometric,
+                    recovery = this,
                     onResetProtectedData = ::resetProtectedData,
                     onRuntimePermissionRequestChanged = { inFlight ->
                         runtimePermissionRequestInFlight = inFlight
@@ -141,6 +234,9 @@ class MainActivity : FragmentActivity() {
      */
     internal fun applyRecentsPrivacy() {
         if (!::lockStore.isInitialized) return
+        // During the destructive recovery the thumbnail must stay hidden until the
+        // task and the process are gone.
+        if (terminating) return
         val hide = lockStore.isEnabled
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(!hide)
@@ -152,18 +248,40 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * The only recovery from a forgotten PIN: drop the lock, the settings and
-     * the site session, then end the task so the app starts from scratch.
+     * The only recovery from a forgotten PIN, and only after the caller
+     * authenticated the device owner (device credential on a secure device, typed
+     * DELETE confirmation otherwise): drop the lock, the settings and the site
+     * session, then end the task so the app starts from scratch.
+     *
+     * Fails closed: if the asynchronous cookie removal times out or reports
+     * failure, nothing is wiped, the lock stays on and the user is told. A second
+     * call while a wipe is already running is ignored, so repeated recovery
+     * requests can never start concurrent wipes. The lock overlay and the
+     * recents-thumbnail suppression stay active until the task and process end.
      */
     private fun resetProtectedData() {
-        lockStore.wipe()
-        biometric.forgetToken()
-        KeystoreVault.deleteKey()
-        AppSettings(applicationContext).wipe()
-        BrowserDataCleaner.clear(applicationContext, controller.webView)
-        lockController.onLockDisabled()
+        if (terminating) return
+        terminating = true
         quitRequested = true
-        finishAndRemoveTask()
+        lifecycleScope.launch(Dispatchers.IO) {
+            // Quiesces the WebView first (stops loading, pauses timers, blocks every
+            // navigation) so the page cannot repopulate the profile mid-wipe. The
+            // controller leaves it quiesced on success, because the process ends.
+            val cookiesRemoved = controller.quiesceAndClearBrowsingData()
+            if (!cookiesRemoved) {
+                withContext(Dispatchers.Main) {
+                    terminating = false
+                    quitRequested = false
+                    messageBus.show(getString(R.string.lock_recovery_failed))
+                }
+                return@launch
+            }
+            lockStore.wipe()
+            biometric.forgetToken()
+            KeystoreVault.deleteKey()
+            AppSettings(applicationContext).wipe()
+            withContext(Dispatchers.Main) { finishAndRemoveTask() }
+        }
     }
 
     private fun openExternally(url: String) {

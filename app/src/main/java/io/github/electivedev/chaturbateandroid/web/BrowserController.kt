@@ -20,6 +20,10 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebSettingsCompat
@@ -48,6 +52,14 @@ class BrowserController(
 
     var webView: WebView? = null
         private set
+
+    /**
+     * Set while destructive browsing-data deletion runs. Every navigation request,
+     * in any frame, is refused while it is set, so a page script cannot restart the
+     * site and write cookies or storage back into the profile mid-wipe. It stays set
+     * after a successful wipe until the caller resumes the page or ends the process.
+     */
+    private var wipeInProgress = false
 
     init {
         state.url = settings.startPage.url
@@ -89,7 +101,11 @@ class BrowserController(
         }
 
         webView = view
-        view.loadUrl(state.url)
+        // A remembered URL comes from page callbacks and is never trusted on re-load
+        // (a server-side redirect can put an off-site URL there). Renderer recreation
+        // validates it exactly like a navigation request and falls back to the start
+        // page instead of loading something the policy would block.
+        view.loadUrl(SitePolicy.loadOrDefault(state.url, settings.startPage.url))
         return view
     }
 
@@ -195,13 +211,65 @@ class BrowserController(
         webView?.evaluateJavascript(LockMedia.PAUSE_MEDIA, null)
     }
 
-    fun clearBrowsingData() {
-        BrowserDataCleaner.clear(activity, webView)
-        state.error = null
-        state.title = null
-        state.canGoBack = false
-        state.progress = 0
-        webView?.loadUrl(settings.startPage.url)
+    /**
+     * Stops the page, refuses further navigation and deletes the browsing data.
+     *
+     * `stopLoading` + `onPause` + `pauseTimers` do not prove network quiescence:
+     * requests already dispatched keep running in the network service, and a late
+     * `Set-Cookie` response can still reach the profile after the removal callback
+     * fired. This therefore narrows the window instead of closing it - see
+     * docs/LIMITATIONS.md - and, on success, leaves the WebView quiesced (paused,
+     * timers paused, navigation blocked) so that the caller can end the process
+     * without a page reloading itself. A failed wipe resumes the page and unblocks
+     * navigation, because nothing was deleted and the app stays usable.
+     *
+     * @return true only when [BrowserDataCleaner.clear] confirmed the deletion.
+     */
+    suspend fun quiesceAndClearBrowsingData(): Boolean {
+        withContext(Dispatchers.Main) {
+            wipeInProgress = true
+            webView?.apply {
+                stopLoading()
+                onPause()
+                pauseTimers()
+            }
+        }
+        val ok = BrowserDataCleaner.clear(activity, webView)
+        if (!ok) {
+            withContext(Dispatchers.Main) {
+                wipeInProgress = false
+                webView?.apply {
+                    resumeTimers()
+                    onResume()
+                }
+            }
+        }
+        return ok
+    }
+
+    /** Deletes the browsing data; [onDone] receives whether it fully succeeded. */
+    fun clearBrowsingData(onDone: (Boolean) -> Unit = {}) {
+        // Cookie removal is asynchronous and the WebView APIs need the main
+        // thread; the page is quiesced first and reloaded only after the wipe.
+        CoroutineScope(Dispatchers.IO).launch {
+            val ok = quiesceAndClearBrowsingData()
+            withContext(Dispatchers.Main) {
+                state.error = null
+                state.title = null
+                state.canGoBack = false
+                state.progress = 0
+                if (ok) {
+                    // The wipe completed; resume and show the start page from scratch.
+                    wipeInProgress = false
+                    webView?.apply {
+                        resumeTimers()
+                        onResume()
+                    }
+                    webView?.loadUrl(settings.startPage.url)
+                }
+                onDone(ok)
+            }
+        }
     }
 
     fun destroy() {
@@ -235,6 +303,10 @@ class BrowserController(
             view: WebView,
             request: WebResourceRequest,
         ): Boolean {
+            // During a destructive wipe nothing may navigate again, in any frame:
+            // a reload would repopulate the profile the wipe is clearing.
+            if (WipeQuiescence.blocksNavigation(wipeInProgress)) return true
+
             // Sub-frames (players, payment forms) are the site's business.
             if (!request.isForMainFrame) return false
 

@@ -198,7 +198,7 @@ fun VerifyPinDialog(
     LaunchedEffect(Unit) { store.preload() }
 
     // Deadline-based countdown: no timer at all unless a lockout is pending (R3).
-    LaunchedEffect(store.failures, store.lastFailureAt) {
+    LaunchedEffect(store.failures, store.lastFailureElapsed) {
         while (true) {
             val remaining = store.remainingLockoutMs()
             lockoutRemaining = remaining

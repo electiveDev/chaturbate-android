@@ -12,6 +12,69 @@ All notable changes to this project are documented here. The format follows
 - Download handling decision and tablet/foldable layout
 - Accessibility sweep (TalkBack labels, large font, high contrast)
 
+## [0.4.1-alpha] - 2026-12-08
+
+Security hardening of the app lock, the forgotten-PIN reset and the browsing-data
+deletion. No new browsing features and no changes to the accepted design
+decisions: the typed `DELETE` fallback on devices without a screen lock and
+third-party cookies for embedded payment/verification flows stay as they are.
+
+### Security
+
+- **The forgotten-PIN reset is authenticated.** On a device with a screen lock the
+  OS device credential is required before anything is deleted (`BiometricPrompt`
+  with `DEVICE_CREDENTIAL` only on API 30+, `KeyguardManager.
+  createConfirmDeviceCredentialIntent` on API 28-29); on a device without one the
+  user must type `DELETE`. Cancelling or failing authentication touches nothing,
+  and the lock overlay plus the recent-apps suppression stay active until the task
+  and process are gone.
+- **The browsing-data wipe quiesces the page first.** Loading is stopped, page and
+  timers are paused, and every navigation request — in any frame — is refused
+  while the deletion runs, so a page cannot reload the site and write cookies or
+  storage back into the profile mid-wipe. The settings wipe resumes timers,
+  unblocks navigation and reloads the start page afterwards; the recovery wipe
+  keeps the WebView quiesced until the process ends.
+- **Renderer recreation fails closed.** A WebView recreated after a renderer crash
+  loads its remembered URL through `SitePolicy` and falls back to the configured
+  start page when that value is not an allowed in-app load.
+- **A migrated lockout can no longer be skipped.** The legacy wall-clock failure
+  anchor is converted to an unknown-boot monotonic anchor and persisted, so an
+  upgrade followed by a force-stop cannot drop a pending PIN lockout. Failures are
+  counted persistently, every restart re-imposes the full bounded wait (never more
+  than one hour), and the wall clock is never consulted.
+- Deletion is fail-closed: the wipe proceeds only when every issued callback fired
+  within its timeout and nothing threw; `removeAllCookies`'s `false` value means
+  "no cookies were removed", not a failure.
+- When the runtime WebView supports `DELETE_BROWSING_DATA`, the wipe uses
+  `androidx.webkit`'s `WebStorageCompat.deleteBrowsingData` (network cache,
+  cookies, JavaScript-readable storage) in addition to the framework calls.
+
+### Added
+
+- Regression tests: the navigation gate during a wipe (`WipeQuiescenceTest`), the
+  remembered-URL validation for renderer recreation (`SitePolicyTest`), the
+  migrated wall-clock lockout anchor (`LockoutClockTest`), and the persisted legacy
+  migration surviving a process restart (`AppLockStoreTest`, instrumentation).
+
+### Documentation
+
+- `docs/LIMITATIONS.md` states the remaining WebView gaps precisely: requests
+  already in flight cannot be aborted through public APIs, so the wipe narrows but
+  does not prove network quiescence; service-worker registrations have no public
+  delete API; a migrated lockout restarts its bounded wait after a restart.
+- `docs/TESTING.md` records the device regression results and the one
+  non-reproducible instrumentation failure (see below).
+
+### Known issues
+
+- One instrumentation test (`WebEngineCapabilitiesTest.reportsMediaAndWebRtc
+  Capabilities`) failed once on the first run after boot with "WebView did not
+  answer" and passed on rerun with the unchanged build; it is treated as an
+  environment flake, not a product defect.
+- In-flight network responses can theoretically still add a cookie after a wipe
+  reported success, and service-worker data remains on disk inside the app-private
+  profile; both are documented and bounded.
+
 ## [0.4.0-alpha] - 2026-12-07
 
 Release preparation for the first public distribution. No new browsing features:
@@ -259,7 +322,8 @@ First internal alpha. Installable, signed APK for manual testing.
 - Downloads are not implemented
 - Battery and thermal behaviour are unmeasured on real hardware
 
-[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.4.0-alpha...HEAD
+[Unreleased]: https://github.com/electiveDev/chaturbate-android/compare/v0.4.1-alpha...HEAD
+[0.4.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.4.0-alpha
 [0.3.1-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.3.1-alpha
 [0.3.0-alpha]: https://github.com/electiveDev/chaturbate-android/releases/tag/v0.3.0-alpha

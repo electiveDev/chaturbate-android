@@ -26,6 +26,7 @@ import io.github.electivedev.chaturbateandroid.data.BrowserDataCleaner
 import io.github.electivedev.chaturbateandroid.security.AppLockStore
 import io.github.electivedev.chaturbateandroid.security.BiometricUnlock
 import io.github.electivedev.chaturbateandroid.security.LockController
+import io.github.electivedev.chaturbateandroid.security.RecoveryAuthenticator
 import io.github.electivedev.chaturbateandroid.ui.components.AboutDialog
 import io.github.electivedev.chaturbateandroid.ui.components.UpdateDialog
 import io.github.electivedev.chaturbateandroid.ui.security.LockScreen
@@ -54,6 +55,7 @@ fun AppRoot(
     lockStore: AppLockStore,
     lockController: LockController,
     biometric: BiometricUnlock,
+    recovery: RecoveryAuthenticator,
     onResetProtectedData: () -> Unit,
     onRuntimePermissionRequestChanged: (Boolean) -> Unit,
 ) {
@@ -68,6 +70,7 @@ fun AppRoot(
 
     val noAppForLinkText = stringResource(R.string.notice_no_app_for_link)
     val clearedText = stringResource(R.string.settings_clear_data_done)
+    val clearFailedText = stringResource(R.string.settings_clear_data_failed)
 
     LaunchedEffect(lockController.locked) {
         controller.onLockStateChanged(lockController.locked)
@@ -167,8 +170,11 @@ fun AppRoot(
                             TextButton(
                                 onClick = {
                                     showClearData = false
-                                    controller.clearBrowsingData()
-                                    messageBus.show(clearedText)
+                                    controller.clearBrowsingData { ok ->
+                                        messageBus.show(
+                                            if (ok) clearedText else clearFailedText,
+                                        )
+                                    }
                                 },
                             ) {
                                 Text(stringResource(R.string.settings_clear_data))
@@ -206,6 +212,7 @@ fun AppRoot(
             LockScreen(
                 store = lockStore,
                 biometric = biometric,
+                recovery = recovery,
                 onUnlocked = { lockController.unlock() },
                 onResetRequested = onResetProtectedData,
             )
